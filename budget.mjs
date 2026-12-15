@@ -19,11 +19,11 @@ export function readUsage(id){
     json_extract(record_json,'$.accountHome.path') AS home,
     json_type(record_json,'$.lastTurn') AS lastTurn
     FROM agent_session_records WHERE session_id=? AND json_extract(record_json,'$.provider')='codex'`,id)
-  if(!record) throw Error('找不到 Orca 会话，用量不可用')
+  if(!record) throw Error('Orca session missing. Usage unavailable.')
   if(!record.thread && !record.lastTurn) return {thread:null,total:0}
-  if(!record.thread || !record.home) throw Error('等待 Codex 会话绑定')
+  if(!record.thread || !record.home) throw Error('Waiting for Codex session')
   const row=lookup(join(record.home,'state_5.sqlite'),'SELECT tokens_used AS total FROM threads WHERE id=?',record.thread)
-  if(!row) throw Error('等待 Codex 用量同步')
+  if(!row) throw Error('Waiting for Codex usage sync')
   return {thread:record.thread,total:row.total}
 }
 
@@ -35,7 +35,7 @@ export function ledger(db){
   ) STRICT`)
   const stmt=sql=>db.prepare(sql)
   const event=(key,kind,pet,session,food,n)=>{
-    if(!Number.isSafeInteger(n)||n<=0) throw Error('预算必须是正整数')
+    if(!Number.isSafeInteger(n)||n<=0) throw Error('Budget must be a positive integer')
     stmt('INSERT INTO budget_events VALUES(?,?,?,?,?,?,?)').run(key,kind,pet,session,food,n,Date.now())
   }
   function atomic(fn){
@@ -46,14 +46,14 @@ export function ledger(db){
   function sync(id,read=readUsage){
     return atomic(()=>{
       const {thread,total}=read(id)
-      if(!Number.isSafeInteger(total)||total<0) throw Error('用量无效')
+      if(!Number.isSafeInteger(total)||total<0) throw Error('Invalid usage')
       const old=stmt('SELECT * FROM meters WHERE session_id=?').get(id)
       if(!old){
         stmt('INSERT INTO meters VALUES(?,?,?,?,0)').run(id,thread,total,total)
         return 0
       }
       if((old.thread && old.thread!==thread)||total<old.total)
-        throw Error('Codex 线程变更或计数回退，请核对后再发送')
+        throw Error('Codex thread changed or counter decreased. Check before sending.')
       const delta=total-old.total
       if(delta) event('usage:'+id+':'+total,'usage',null,id,null,delta)
       stmt('UPDATE meters SET thread=?,total=?,pending=CASE WHEN ?>0 THEN 0 ELSE pending END WHERE session_id=?')
@@ -71,17 +71,17 @@ export function ledger(db){
   }
   function feed(pet,food,key=randomUUID()){
     const n=foods.get(food)
-    if(!n) throw Error('食物可选 berry / onigiri / bento')
+    if(!n) throw Error('Choose berry, onigiri or bento')
     return atomic(()=>{
-      if(view(pet).remaining+n>capacity) throw Error('超过饭碗容量，请选择更小份食物')
+      if(view(pet).remaining+n>capacity) throw Error('Bowl capacity exceeded. Pick a smaller snack.')
       event(key,'feed',pet,null,food,n)
       return n
     })
   }
   function check(pet){
     const v=view(pet)
-    if(v.pending) throw Error('上次回复用量待同步，暂不发送')
-    if(v.hungry) throw Error('肚子饿了，先喂食吧！本次未发送，最低预算 '+minimum)
+    if(v.pending) throw Error('Usage sync pending. Message not sent.')
+    if(v.hungry) throw Error('Feed me first! Message not sent. Minimum budget: '+minimum)
   }
   return {sync,view,feed,pantry,check,
     grant:(n,key=randomUUID())=>event(key,'grant',null,null,null,n),

@@ -1,17 +1,7 @@
 # SpeechBubble
 
-宠物头顶的像素对话气泡：宠物说话、思考中、举手请求批准。
+Pets speak above their heads to report progress, ask questions and request approval.
 
-## 什么时候用
-宠物对你说的话：Agent 的状态、进度、提问。代替 toast、spinner 和系统通知。
+Use plain text for speech. Animate .tg-bubble__dots through one, two and three dots while thinking. Show only one candy-yellow --ask raised-hand approval bubble per screen.
 
-## 变体
-- 默认：普通台词。
-- 思考中：文字后接 `.tg-bubble__dots`（「.」「..」「...」三帧循环），代替 loading spinner。
-- `--ask`：candy-yellow 底，宠物举手。= 需要你批准（Approval）。一屏最多一个。
-
-## 写法（宠物的语气）
-- 第三人称或第一人称都行，但同一只宠物要一致。短句，一句话一件事，≤ 24 个字。
-- 用「……」表示累、饿、犹豫；用「！」表示完成。
-- 报真实事实，不卖萌带过：「修好了 3 个 bug！」而不是「我好厉害！」。
-- 出错时说人话：「Token 不够了，喂我一点再继续？」
+Use a consistent voice per pet. Keep one idea per line, up to 24 characters. Use an ellipsis for fatigue, hunger or hesitation and an exclamation mark for completion. Report facts like “Fixed 3 bugs!” and give an action on failure, such as “Low on tokens… Feed me?”

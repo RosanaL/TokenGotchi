@@ -78,26 +78,69 @@ function runTime(value){
  const date=new Date(value)
  return isNaN(date)?value:date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
 }
+function DevBoard({data,act,pending}){
+ const [compose,write]=state(!data.dev)
+ const [goal,setGoal]=state('')
+ const [paths,setPaths]=state({Pip:'',Momo:''})
+ const scope=who=>({paths:paths[who].split(',').map(p=>p.trim()).filter(Boolean)})
+ const ready=data.pets.every(p=>p.active&&!p.pending&&p.remaining>=35000)
+ const cost=data.pets.reduce((sum,p)=>sum+Math.max(0,Math.ceil((40000-(p.remaining??0))/5000)*5000),0)
+ const submit=async()=>{
+   if(await act('develop',{goal:goal.trim(),Pip:scope('Pip'),Momo:scope('Momo')})){
+     write(false);setGoal('');setPaths({Pip:'',Momo:''})
+   }
+ }
+ if(!compose||data.dev?.active)return <>
+   <DevRun run={data.dev}/>
+   {!data.dev?.active&&<button className="yellow" onClick={()=>write(true)}>+ New dev task</button>}
+ </>
+ return <section className="mission">
+   <label>What should Mochi build?
+     <textarea value={goal} onChange={e=>setGoal(e.target.value)} maxLength={800} placeholder="Add a snack counter and test the totals."/>
+   </label>
+   <small>Separate files with commas. End folders with /.</small>
+   {['Pip','Momo'].map(who=><label key={who}>{who} can edit
+     <input placeholder={who==='Pip'?'web/':'budget.test.mjs'} value={paths[who]} onChange={e=>setPaths({...paths,[who]:e.target.value})} maxLength={500}/>
+   </label>)}
+   <small>Uses real Codex sessions. Workers edit separate Git worktrees. Mochi reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
+   {!data.orchestrator?<p>Start the server in Orca.</p>:data.pets.some(p=>!p.active||p.pending)?<p>Adopt and sync all three pets first.</p>:
+     ready?<button className="yellow" disabled={!!pending||!goal.trim()||!scope('Pip').paths.length||!scope('Momo').paths.length} onClick={submit}>Start coding</button>:
+     <button className="yellow" disabled={!!pending} onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>}
+   {!ready&&<small>Local budget only. No purchase.</small>}
+   {data.dev&&<button className="link" onClick={()=>write(false)}>Back to results</button>}
+ </section>
+}
+function devTitle(s){
+ return s.key==='Plan'?'Plan':s.key==='Review'?'Review & merge':'Code'
+}
+function devSummary(s){
+ if(s.key==='Plan'&&s.summary){
+   try{const plan=JSON.parse(s.summary);return 'Pip · '+plan.Pip+'\nMomo · '+plan.Momo}catch{}
+ }
+ return s.summary?.replaceAll('**','')
+}
 function DevRun({run}){
  if(!run)return <section>No Orca development run yet.</section>
  const steps=run.steps||[]
  return <section className="results" key={run.runId}>
-   <div className="phase">{run.phase} <small>{steps.filter(s=>s.state==='done').length}/{steps.length} done</small></div>
+   <div className="phase">{run.phase} <small>{steps.filter(s=>s.state==='done').length}/4 done</small></div>
    <p>{run.goal}</p>
+   {run.overlap>0&&<small>Parallel for {(run.overlap/1000).toFixed(1)}s {run.passed&&' · '+run.passed+' tests passed'}</small>}
    <dl>
      <dt>Run ID</dt><dd><code>{run.runId}</code></dd>
      <dt>Merge</dt><dd><Revision value={run.merge}/></dd>
    </dl>
    {run.error&&<p className="error" role="alert">{run.error}</p>}
    {steps.map((s,i)=><details className="step" key={s.actor+i}>
-     <summary>{s.actor} · {s.state} {s.commit&&<Revision value={s.commit}/>}</summary>
+     <summary>{s.actor} · {devTitle(s)} <small>{s.state==='done'?'✓':s.state} {s.commit&&<Revision value={s.commit}/>}</small></summary>
      <dl>
        <dt>Branch</dt><dd>{s.branch||'—'}</dd>
        <dt>Started</dt><dd>{runTime(s.started)}</dd>
        <dt>Ended</dt><dd>{runTime(s.ended)}</dd>
        <dt>Tokens</dt><dd>{fmt(s.usage)??'—'}</dd>
      </dl>
-     {s.summary&&<p>{s.summary}</p>}
+     <p>{devSummary(s)}</p>
+     {s.files?.length>0&&<small>{s.files.join(', ')}</small>}
    </details>)}
  </section>
 }
@@ -129,8 +172,12 @@ function App(){
    clearTimeout(timer.current);notify(msg);timer.current=setTimeout(()=>notify(''),3800)
  }
  const team=data?.team
- const teamed=team?.finished===null
- const taskFor=k=>teamed&&team.steps.find(s=>s.actor===k&&s.state==='running')
+ const teamed=team?.finished===null||data?.dev?.active
+ const taskFor=k=>{
+   const s=data?.dev?.steps.find(x=>x.actor===k&&x.state==='working')
+   if(s&&data.dev.active)return {title:devTitle(s)}
+   return teamed&&team?.steps.find(s=>s.actor===k&&s.state==='running')
+ }
  const workers=data?Object.keys(positions).filter(k=>taskFor(k)||data.busy[k]==='talk'||data.pets.find(p=>p.name===k)?.state==='working'):[]
  if(pending==='talk'&&!workers.includes(name))workers.push(name)
  events.current={eating,workers}
@@ -142,6 +189,7 @@ function App(){
    try{
      const next=await update({name,action,value,key:crypto.randomUUID()})
      const p=next.pets.find(x=>x.name===name)
+     if(action==='develop')return true
      if(action==='team'){write(false);changeGoal('');open('team')}
      if(action==='prepare')say('Local tokens allocated. No purchase was made.')
      if(action==='feed'){eat(name);setTimeout(()=>eat(''),1800);say(name+' ate a '+foodNames[value].toLowerCase()+'  +'+fmt(data.foods[value])+' tokens'); open('pet')}
@@ -169,8 +217,8 @@ function App(){
   <div ref={game} id="game"/><Logo/>
   {!pet?<div className="toast">{offline?'Can’t connect. Check the local server.':'Heading home…'}</div>:<>
   <header>
-    <button className="toy launch" title="Orca development run" aria-expanded={panel==='dev'} onClick={()=>toggle('dev')}>Dev</button>
-    <button className="toy launch" onClick={()=>{write(!team);toggle('team')}}>{teamed?'Team at work…':'Team'}</button>
+    <button className="toy launch" title="Orca development run" aria-expanded={panel==='dev'} onClick={()=>toggle('dev')}>{data.dev?.active?'Coding…':'Dev'}</button>
+    <button className="toy launch" onClick={()=>{write(!team);toggle('team')}}>{team?.finished===null?'Team at work…':'Team'}</button>
     <button className="toy" title="Chat history" aria-label="Chat history" onClick={()=>toggle('history')}>✉</button>
     <button className="toy balance" onClick={()=>toggle('bag')} title="Top up local tokens" aria-label={fmt(pet.available)+' local tokens available. Top up'}><b>★</b>{fmt(pet.available)} <em>+</em></button></header>
   <span id="ran" className="tag">Ran</span>
@@ -181,14 +229,14 @@ function App(){
       style={{left:x/15.85+'%',top:y/9.92+'%',width:w/15.85+'%',height:w*.083+'%'}}
       onClick={()=>pick(p.name)} {...chosen?drop:{}}>
       <span className="tag">{p.name}{!p.active?' +':''}</span>
-      {taskFor(p.name)?<span className="bubble">{taskFor(p.name).title}…</span>:chosen&&!teamed&&<span className="bubble">{eating===name?'Yum!':!p.active?'Take me home!':working?'Working…':fault?'Open chat to see what went wrong.':p.hungry?'Craving a rice ball…':message?message.replaceAll('**','').slice(0,24)+(message.length>24?'…':''):'Hi, Ran!'}</span>}
+      {taskFor(p.name)?<span className="bubble">{taskFor(p.name).title}…</span>:chosen&&!teamed&&<span className="bubble">{eating===name?'Yum!':!p.active?'Take me home!':working?'Working…':fault?'Open chat to see what went wrong.':panel==='dev'&&data.dev?.phase==='merged'?(name==='Mochi'?'Both changes merged!':'My code is in!'):p.hungry?'Craving a rice ball…':message?message.replaceAll('**','').slice(0,24).replace(/[ —-]+$/,'')+(message.length>24?'…':''):'Hi, Ran!'}</span>}
     </button>
   })}
   <button className={'bowl '+(drag?'target':'')} title="Feed your pet" aria-label="Feed your pet" onClick={()=>open('pet')} {...drop}>♥</button>
   {panel&&<aside className={'toy card '+panel}>
     <h2>{({dev:'Orca dev run',team:'Treehouse team',pet:name,bag:'My backpack',history:'Chat with '+name,friends:'Treehouse pals',quick:'Quick messages',renew:'New chat'})[panel]}</h2>
     <button className="close" title="Close" aria-label="Close" onClick={()=>open('')}>×</button>
-    {panel==='dev'&&<DevRun run={data.dev}/>}
+    {panel==='dev'&&<DevBoard {...{data,act,pending}}/>}
     {panel==='team'&&<Board {...{data,act,compose,write,goal,changeGoal,pending,pick}}/>}
     {panel==='pet'&&<>
      <section className="profile"><div className="avatar"><Art id={name}/></div>

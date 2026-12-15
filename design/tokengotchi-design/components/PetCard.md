@@ -1,15 +1,7 @@
 # PetCard
 
-宠物档案卡：LCD 头像、名字与等级、物种·大脑·职业·性格四个维度、关键数值。
+Use for Pet Shop adoption, Work Studio members and the Collection.
 
-## 什么时候用
-宠物店领养列表、Work Studio 里的队员卡、图鉴 Collection。
+Show a 64px two-frame idle portrait on the same LCD as EggDevice. On the right, put the user’s name for the pet in uppercase Silkscreen beside its level badge. Preserve uncased characters. Follow with profession and model, .tg-chip tags for personality and species, and the one most urgent stat. Put full stats on the details page.
 
-## 结构
-- 左：LCD 头像（与 EggDevice 同一块屏的材质），宠物 64px 两帧待机。
-- 右：名字（Silkscreen 大写）+ 等级徽章；第二行「职业 · 大脑模型」；性格与物种用像素小标签 `.tg-chip`；最后放最紧要的一个数值。
-- 四个维度互相独立：**物种 Species**（外形）、**大脑 Model**、**职业 Profession**、**性格 Personality**。换模型不换宠物。
-
-## 规则
-- 卡片最多显示一条数值，完整数值去宠物详情页。
-- 宠物名用户自取，显示时转大写（中文名原样）。
+Species controls appearance. Model, profession and personality can change independently while the pet keeps its identity.

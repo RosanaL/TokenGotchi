@@ -1,104 +1,52 @@
 # TokenGotchi
 
-把 AI Agent 养在一颗蛋里。打开它的感觉应该像 2006 年放学回家、点开一个网页宠物游戏：暖暖的奶油色棋盘格、天蓝色窗口标题栏、一只在绿色液晶屏上一蹦一蹦的小东西在等你。
+Raise an agent in an egg. Opening the game should feel like coming home from school in 2006 to a cream checkerboard, sky-blue title bars and a tiny pet bouncing on a green LCD.
 
-TokenGotchi 是 **电子宠物 × 千禧年网页小镇 × 多 Agent 管理**。每一个游戏行为都对应一个真实的 Agent 功能：喂食 = 分配 Token 预算，学技能 = 配置 Skills，装备道具 = 接入 MCP 工具，信箱 = 待你批准的请求。游戏化是为了让 Agent 更好懂、更好管，而不是让工作更复杂。
+In this browser town, food assigns token budget, skills configure agent skills, equipment connects MCP tools and mail holds approvals. Each action should make a real task easier to understand.
 
-## 两个世界
+## Two worlds
 
-**世界是插画，宠物是像素。**
+Keep the warm wooden treehouse, thick rounded outlines, jelly buttons, candy colors, illustrated Ran and smooth interface transitions. Use web/art/room.png and Ran from sprites.png. The pets are digital residents. Give them color pixel sprites from Characters/, stepped two-frame hops and LCD portraits. Reserve PixelButton, StatMeter and ItemSlot for pet panels and future EggDevice handheld or desktop modes.
 
-| | 网页世界（场景、主人、界面） | 宠物 |
-|---|---|---|
-| 风格 | 千禧年网页游戏插画：圆润粗描边、果冻按钮、暖木树屋、天蓝 / 糖果色 | 拓麻歌子式彩色像素，32×32 画布 |
-| 素材 | 现有 `web/art/room.png`、`sprites.png`（Ran）和现有界面 | `Characters/` 里的像素宠物 |
-| 动画 | 平滑（主人走路、界面过渡） | 只用 `steps()`：两帧跳、换帧 |
+## Pixel surfaces
 
-宠物是「住在网页里的电子宠物」。只有宠物和宠物本身的东西（状态帧、LCD 头像、掌机模式）是像素的；场景、主人 Ran、按钮、聊天栏保持插画风。
+- Use a 4px grid (space-1) for borders, bevels, presses and hard 4px or 8px shadows. Set radius-0 and create clipped corners with four 4px box shadows in .tg-frame. Only the shell (radius-shell) and its three keys (radius-round) use real curves.
+- Put 4px bevel-light on the upper left and bevel-shade on the lower right. Use shadow-pixel. Keep pixels sharp with image-rendering: pixelated and integral scales (sprite-scale 4). Avoid gradients, frosted glass and blurred shadows.
+- Set .tg-page to an 8px cream checkerboard in surface-100 and surface-300. Use shell-pink for branding, candy-yellow for one primary A action, candy-sky for navigation, candy-lilac for rare items and skills, and candy-mint for health and completion.
+- Pair signal-low, signal-warn and signal-ok with numbers, cells or text. Keep candy colors bright in night mode, with dark on-candy type. Aim for 9:1 or better for ink on surfaces and 4.5:1 on pink, yellow, mint, sky and lilac. Reserve shell-pink-deep for decoration because ink reaches only 4.4:1 there.
+- Use Silkscreen for Latin titles, buttons and names. Use DotGothic16 for body and fallback text at 16px or 32px, reserving 12px for secondary details. Set numbers, levels and rewards in 8px or 16px Press Start 2P. components/bundle.css imports all three from Google Fonts.
 
-本手册里的像素 UI 组件（PixelButton、StatMeter、ItemSlot 等）现在用于宠物相关的面板和以后的掌机 / 桌面宠物模式（EggDevice）。主界面以现有游戏界面为准。
+## Drawing characters
 
-## 视觉基础
+Use a 32×32 transparent canvas with feet at row 28. At ×16 this makes 512×512 with feet at (256,448). The optional pixel Ran uses 32×48, row 44, yielding 512×768 and (256,704). Keep the rounded stepped head about 16 cells wide and 10 high, over half the character height. Taper the body to 12 cells. Draw widely spaced 2×3 eyes below the head midpoint and two-cell blush.
 
-### 像素网格
-- **1 像素 = 4px**（`space-1`）。描边 4px、倒角 4px、按下下沉 4px、硬投影 4px/8px。任何尺寸都是 4 的倍数。
-- **没有圆角**（`radius-0`）。「圆」是用缺角画出来的：`.tg-frame` 用四条 4px 边的 box-shadow，四个角自然空出一个像素。只有蛋形机身（`radius-shell`）和机身三颗实体键（`radius-round`）是真的圆。
-- **没有渐变、没有模糊阴影**。光泽用像素倒角：左上 4px `bevel-light`，右下 4px `bevel-shade`。投影用 `shadow-pixel`（硬边，无模糊）。
-- 图片一律 `image-rendering: pixelated`，只按整数倍放大（`sprite-scale` = 4）。
+Use one cell of outline, one main color, one shade, a light belly or muzzle and blush. Limit the palette to six colors including ink and white. Mochi is an orange tabby (fur-mochi), Pip a sky-blue seal and Momo a pink rabbit. Keep Ran illustrated. Scale the cropped pets by 10, 11 and 8 respectively, using nearest-neighbor sampling and brown oval foot shadows. Change faces and props while keeping silhouettes steady.
 
-### 色彩
-- 底：`surface-100` 奶油 + `surface-300` 的 8px 棋盘格（`.tg-page`），这是「千禧年网页」的第一眼。
-- 品牌：`shell-pink` 蛋壳粉。主行动：`candy-yellow`（= A 键，一屏一个）。导航和标题栏：`candy-sky`。稀有与技能：`candy-lilac`。完成与健康：`candy-mint`。
-- 状态色 `signal-low` / `signal-warn` / `signal-ok` 只表示状态，永远配合格数、数字或文字一起出现。
-- 糖果色上的字永远用 `on-candy`（深色），两个主题都一样；糖果色本身在夜晚主题也不变暗——夜晚是「关了灯，掌机屏亮着」。
-- 对比度：`ink` 在三种 surface 上 ≥ 9:1；`on-candy` 在 shell-pink / yellow / mint / sky / lilac 上 ≥ 4.5:1；`shell-pink-deep` 与 ink 只有 4.4:1，只做装饰面。
-
-### 字体
-- **Silkscreen**（`display`）：标题、按钮、宠物名。只有拉丁字母，中文自动回落到 DotGothic16。
-- **DotGothic16**（`body`）：所有中文与正文。16px 和 32px 最清晰；12px 只给次要信息。
-- **Press Start 2P**（`numeric`）：数字——预算、等级、飘字。8px 和 16px。
-- 三种字体都是 Google Fonts 托管，`components/bundle.css` 第一行已 `@import`。
-
-## 角色绘制规范
-
-### 彩色角色（主游戏）
-- 画布 **32×32**；头最宽（约 16 格、10 格高、圆角阶梯），身体收窄到约 12 格，整体比宽更高——别画成头身一样宽的方块，会显得被横向拉扁；**脚底在第 28 行**。导出 ×16 = 512×512，脚底正好是 ART-HANDOFF 要的 (256,448)。主人 Ran 用 32×48 画布，脚底第 44 行 → 512×768、(256,704)。
-- 轮廓 1 格 `outline` 色；每个角色 1 个主色 + 1 个暗色 + 1 个浅色（肚子 / 口鼻）+ 腮红，加 ink、白共不超过 6 色。
-- 可爱来自比例：头占身高一半以上，眼睛 2×3 格（竖长）、在头的中线以下，眼距宽，腮红 2 格。
-- 现有宠物：**Mochi** 橘色虎斑猫（`fur-mochi`）、**Pip** 天蓝海豹、**Momo** 粉色兔子。主人 **Ran** 是插画角色；`Characters/ran.svg` 是像素版备选，未采用。
-- 在插画场景里只按整数倍显示（Mochi ×10、Pip ×11、Momo ×8），最近邻采样，脚下用现有的棕色椭圆阴影。
-- 状态帧只改脸和小道具，不改轮廓，切换时身体不跳：
-
-| 帧 | Agent 状态 |
+| Frame | Meaning and cues |
 |---|---|
-| idle 待机 | 空闲 |
-| hungry 饿 | 预算低（耷拉眼、张嘴、汗滴） |
-| eat 吃 | 正在被喂（张大嘴） |
-| work 工作 | 执行中（低头 + 小电脑） |
-| wait 等待 | 等你批准（瞪眼 + 黄色感叹号） |
-| happy 开心 | 任务被验收 / 吃饱（^ ^） |
-| sleep 睡觉 | 下线、额度用完（闭眼 + z） |
+| idle | Ready |
+| hungry | Low budget, drooping eyes, open mouth and sweat |
+| eat | Feeding, mouth wide open |
+| work | Running, head down at a small computer |
+| wait | Approval needed, wide eyes and yellow exclamation |
+| happy | Accepted or fed, smiling eyes |
+| sleep | Offline or out of allowance, closed eyes and Z |
 
-### LCD 宠物（掌机模式）
-- 16×16，只用 `lcd-ink`，透明底；见 `assets/Pets`。
+Use transparent 16×16 sprites in lcd-ink only for the LCD. Keep the scene and main interface illustrated.
 
-### 场景
-- 场景用现有插画（`web/art/room.png`），不做像素化。`Scenes/tree-house.png` 是试过的像素版，未采用，留作备选。
+## Interaction and voice
 
-## 游戏手感
+1. Use steps() for pixel motion. Give each of two idle frames 500ms (frame-idle). Popups, cells and flashes use 125ms frame-fast at 8fps.
+2. Lift buttons 4px on hover. Press down 4px and consume the bottom edge in one 60ms frame-press.
+3. Pair success with a happy pose, RewardPop number and optional 8-bit sound.
+4. Use a working pet with animated dots for progress, speech for messages and lit LCD icons or flashing mail for attention. Fill stats one cell at a time.
+5. Offer shortcuts to feed, approve and start work everywhere. If a map route takes more than two steps, add a shortcut. Left and right select, Enter confirms and Esc cancels.
+6. Allow one blinking item per screen and honor prefers-reduced-motion.
 
-千禧年网页游戏好玩，是因为每一下点击都有回应。规则：
+Keep lines short, specific and personal. Try “Fixed 3 bugs!” or “Low on tokens… Feed me?” Use game labels like Adopt and Feed and explain the real agent action in small type on first use. Wrap one town notice at a time in stars. Award experience for accepted tasks only.
 
-1. **一切动画用 `steps()`**，不用 ease 平滑缓动。待机 2 帧、每帧 `frame-idle`（500ms）；飘字、填格子、闪烁每帧 `frame-fast`（125ms，8fps）。
-2. **按钮像真按键**：悬停上浮 4px，按下下沉 4px 并吃掉底边，`frame-press`（60ms）一帧到位。
-3. **每个成功都有三件套**：一个动画（宠物切 happy 帧）+ 一个数字（RewardPop 飘字）+ 一个声音（8-bit 音效，可关）。
-4. **用宠物代替系统 UI**：没有 spinner——宠物进入 work 帧、气泡里「...」循环；没有 toast——宠物开口说话；没有红点——LCD 图标点亮、信箱闪。
-5. **数值看得见地变化**：饱腹度一格一格涨，不是一下跳满。
-6. **高频操作有捷径**：地图是用来逛的，但喂食、批准、开始工作在任何窗口都能一键完成。键盘：← → 选择，Enter 确认，Esc 取消（= 掌机 A/B/C）。
-7. **一屏最多一个闪烁物**，尊重 `prefers-reduced-motion`。
+## Assets
 
-## 写作语气
+Characters/ holds seven Mochi frames, Pip, Momo and Ran. Scenes/tree-house-web.png is the illustrated room. Keep tree-house.png and Characters/ran.svg as alternatives. Props/ contains empty and full bowls. Food/ contains a 5K berry, 25K onigiri and 50K bento. Icons/ includes hearts, star, paw, bag, send and four LCD symbols. Pets/ contains one-bit Mochi and the egg. Use export/pets-pixel/ for 1× runtime pet sprites.
 
-- 宠物说话：短、具体、有点小脾气（看性格）。「修好了 3 个 bug！」「Token 不够了，喂我一点再继续？」
-- 界面说话：像游戏，不像后台。「领养」不是「创建 Agent」，「喂食」不是「分配预算」——但在旁边用小字写出真实含义，第一次出现时必写。
-- 镇上公告（跑马灯）用「★ … ★」包起来，一次一条。
-- 不夸大：经验只来自被验收的任务，不来自花了多少 Token。
-
-## 图标与素材
-
-- `Characters/`：Mochi 七个状态帧，Pip、Momo、Ran。彩色，32×32。
-- `Scenes/`：`tree-house-web.png` 现用插画树屋；`tree-house.png` 像素版备选（未采用）。
-- `Props/`：饭碗空 / 满。
-- `Food/`：草莓 +5K、饭团 +25K、便当 +50K。
-- `Icons/`：爱心、星星、爪印、背包、发送，四个 LCD 图标。
-- `Pets/`：LCD 1-bit 版 Mochi 与蛋，只给掌机模式用。
-- 给程序的像素宠物 PNG（1×，供整数倍放大）在仓库 `design/tokengotchi-design/export/pets-pixel/`。
-
-## 不要做
-
-- 不要渐变、毛玻璃、模糊阴影、圆角卡片——那是 2024 年的 AI SaaS，不是我们。
-- 不要在 LCD 里用彩色；也不要在彩色世界里混入非像素的插画、渐变或照片。
-- 宠物只按整数倍缩放、最近邻采样；不要把像素宠物平滑放大，也不要给它们加插画式描边或渐变。
-- 不要把场景、主人或主界面像素化。
-- 不要复刻任何现成游戏或掌机的角色、Logo、外形细节；参考的是那个年代的「感觉」。
-- 不要让游戏挡路：任何操作走地图超过 2 步，就加快捷入口。
+Avoid photos and gradients in pixel art, color on the LCD, smoothed pet scaling and illustrated outlines on sprites. Keep the main scene, owner and interface illustrated. Create original characters, logos and device shapes.

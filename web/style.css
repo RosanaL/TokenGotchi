@@ -108,3 +108,17 @@ aside,form,.toast{z-index:2}
  .team section,.mission textarea,.team .yellow{font-size:1.5cqw}
  .mission textarea{height:8.5cqw}
 }
+.dev .yellow{font-size:max(12px,1.3cqw);margin:.8cqw 0 .4cqw}
+.dev .yellow:disabled{opacity:.65}
+.dev .mission label{display:block;margin:.3em 0}
+.dev .mission input{width:100%;display:block;font:inherit;border:1px solid #1a559c;border-radius:.7cqw;padding:.25em .5em}
+.dev .mission textarea{font-size:inherit}
+.dev .results,.dev .mission{max-height:32cqw}
+.dev .results{line-height:1.32}
+.dev .results>dl{margin:.45em 0}
+.dev .step{padding:.3cqw .28cqw}
+.dev .step summary{padding:.27em 0}
+.dev .step summary{display:flex;justify-content:space-between;gap:.4em}
+.dev .step summary:before{content:"▸"}
+.dev .step[open] summary:before{content:"▾"}
+.dev .step summary small{margin-left:auto}

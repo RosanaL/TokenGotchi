@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {ledger,minimum,capacity} from './budget.mjs'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {DatabaseSync} from 'node:sqlite'
@@ -11,6 +12,10 @@ const dir=fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
 
 const api=createAdapter()
 const root=join(dir,'.tokengotchi')
+const translations=(()=>{try{return JSON.parse(readFileSync(join(root,'english.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return {}}})()
+export function displayText(value){
+  return value && translations[createHash('sha256').update(value).digest('hex')] || value
+}
 process.umask(0o077)
 mkdirSync(root,{recursive:true})
 export const db=new DatabaseSync(join(root,'pets.sqlite'))
@@ -27,7 +32,7 @@ function transaction(fn){
 }
 async function hatch(name,model){
   const id=randomUUID()
-  stmt("INSERT INTO pets(id,name,species,role,default_agent,default_model,created_at) VALUES(?,?,?,'程序员','codex',?,?)")
+  stmt("INSERT INTO pets(id,name,species,role,default_agent,default_model,created_at) VALUES(?,?,?,'developer','codex',?,?)")
     .run(id,name,name==='Pip'?'seal':name==='Momo'?'rabbit':'cat',model,Date.now())
   let sid
   try {sid=await api.launch(model,dir)}
@@ -44,7 +49,7 @@ export async function runPet(action,name,...args){
   const budget=ledger(db)
   if(action==='grant'||action==='pantry'){
     if(action==='grant') budget.grant(Number(name),args[0])
-    console.log('背包余额',budget.pantry(),'tokens')
+    console.log('Pantry',budget.pantry(),'tokens')
     return
   }
   if(!['hatch','talk','status','history','feed','stats','renew'].includes(action) || !name?.trim() || name!==name.trim())
@@ -53,31 +58,36 @@ export async function runPet(action,name,...args){
   const pet=stmt('SELECT p.id AS petId,p.name,p.role,s.model,s.id FROM pets p JOIN sessions s ON s.pet_id=p.id WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1').get(name)
   if(!pet) throw Error('Pet not found: '+name)
   const {id}=pet
+  // A delayed counter for a finished development chat must be recoverable via Sync.
+  if(['stats','status'].includes(action)){
+    const stale=stmt('SELECT s.id FROM sessions s JOIN meters m ON s.id=m.session_id WHERE pet_id=? AND ended_at IS NOT NULL AND m.pending=1').all(pet.petId)
+    for(const session of stale)budget.sync(session.id)
+  }
   if(action==='renew'){
     const current=await api.read(id)
-    if(['working','blocked','waiting'].includes(current.state)) throw Error('先在 Orca 处理当前任务')
+    if(['working','blocked','waiting'].includes(current.state)) throw Error('Finish the current task in Orca first')
     budget.sync(id)
     const sid=await api.launch(pet.model,dir)
     transaction(()=>{
       if(!stmt('UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL').run(Date.now(),id).changes)
-        throw Error('会话已切换')
+        throw Error('Session changed')
       stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,'codex',?,?)")
         .run(sid,pet.petId,sid,dir,pet.model,Date.now())
       stmt('INSERT INTO meters VALUES(?,NULL,0,0,0)').run(sid)
     })
-    await orca('chat','rename','--session',sid,'--name',name+' · 树屋').catch(()=>{})
+    await orca('chat','rename','--session',sid,'--name',name+' · Treehouse').catch(()=>{})
     return
   }
   const display=()=>{
     const v=budget.view(pet.petId)
-    console.log(pet.name, v.pending?'待同步':v.hungry?'饿了':'可工作',
-      '· 饥饿值',v.hunger+'%', '· 饭碗',v.remaining+'/'+capacity,
-      '· 已消耗',v.used,'· 背包',v.available,'tokens')
+    console.log(pet.name, v.pending?'Sync pending':v.hungry?'Hungry':'Ready',
+      '· Hunger',v.hunger+'%', '· Bowl',v.remaining+'/'+capacity,
+      '· Used',v.used,'· Pantry',v.available,'tokens')
   }
   if(action==='feed'||action==='stats'||action==='talk'){
     const delta=budget.sync(id)
-    if(delta) console.log('同步扣除',delta,'tokens')
-    if(action==='feed') console.log('喂食',args[0],'+'+budget.feed(pet.petId,args[0],args[1]))
+    if(delta) console.log('Usage synced',delta,'tokens')
+    if(action==='feed') console.log('Fed',args[0],'+'+budget.feed(pet.petId,args[0],args[1]))
     display()
     if(action!=='talk') return
   }
@@ -112,7 +122,7 @@ export async function runPet(action,name,...args){
       budget.check(pet.petId)
       const before=budget.counter(id)
       try {
-        const reply=await api.talk(id,'你是 TokenGotchi 的'+(name==='Mochi'?'猫咪':name==='Pip'?'小海豹':'兔子')+pet.role+' '+pet.name+'。用户说：'+text,s=>{observe(s);monitor?.(s.state)},monitor?240000:120000)
+        const reply=await api.talk(id,'You are '+pet.name+', the TokenGotchi '+(name==='Mochi'?'cat':name==='Pip'?'seal':'rabbit')+' developer. Reply in English.\nUser: '+text,s=>{observe(s);monitor?.(s.state)},monitor?240000:120000)
         budget.pending(id,before)
         if(isCli) console.log(reply)
         return reply
@@ -122,17 +132,17 @@ export async function runPet(action,name,...args){
           await sleep(400)
           delta=budget.sync(id)
         }
-        if(delta) console.log('本次同步扣除',delta,'tokens')
+        if(delta) console.log('Usage synced',delta,'tokens')
         display()
       }
     } finally {lock.close()}
   } else {
     observe(await api.read(id))
     if(action!=='history'){
-      try {budget.sync(id); display()} catch(e){console.warn('用量未同步:',e.message)}
+      try {budget.sync(id); display()} catch(e){console.warn('Usage sync failed:',e.message)}
     }
     if(action==='history') for(const row of stmt('SELECT author,body FROM messages WHERE session_id=? ORDER BY rowid').all(id))
-      console.log(row.author+':',row.body)
+      console.log(row.author+':',displayText(row.body))
   }
 }
 
@@ -144,7 +154,7 @@ export function room(names){
       WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1`).get(name)
     if(!pet)return {name,available:budget.pantry()}
     const messages=stmt("SELECT author,body,session_id<>? AS archived FROM messages JOIN sessions ON session_id=sessions.id WHERE pet_id=? AND author IN ('user','assistant') ORDER BY started_at,messages.rowid").all(pet.id,pet.petId)
-    for(const m of messages) if(m.author==='user')m.body=m.body.replace(/^你是 TokenGotchi 的(?:猫咪|小海豹|兔子)程序员 [^。]+。用户说：/,'')
+    for(const m of messages) m.body=displayText(m.body).replace(/^You are [^\n]+ developer\. Reply in English\.\nUser: /,'')
     return {name,active:true,model:pet.model,state:pet.state,reason:pet.reason,messages,
       ...budget.view(pet.petId),capacity,minimum}
   })

@@ -1,16 +1,7 @@
 # RoomScene
 
-树屋主画面：**千禧年网页游戏的插画世界 + 拓麻歌子式像素宠物**。场景、主人 Ran、HUD 都沿用现有插画风格（`web/art/room.png`、`sprites.png` 和现有界面），只有宠物是像素的。
+Keep the illustrated treehouse, Ran and the HUD from web/art/room.png, sprites.png and the existing interface. Pixel pets stand out as digital residents of a hand-drawn browser world.
 
-## 为什么这样混
-宠物是「住在网页里的电子宠物」：世界是手绘的，宠物是数码的。像素让宠物一眼就和环境区分开，也呼应拓麻歌子的血统。
+Use 1× PNGs with nearest-neighbor filtering (Phaser setFilter(NEAREST)). On the 1585×992 stage show Mochi 18×20 at ×10 (180px wide), Pip 18×18 at ×11 (198px) and Momo 16×20 at ×8 (128px). Alternate two frames 500ms apart, hopping one source pixel. Keep Ran’s smooth motion, brown oval foot shadows, bubbles and nameplates.
 
-## 宠物的显示规则
-- 用 1× 的像素 PNG（Mochi 18×20、Pip 18×18、Momo 16×20），**只按整数倍放大**，最近邻采样（Phaser：对这些贴图 `setFilter(NEAREST)`）。
-- 显示宽度：Mochi ×10 = 180px、Pip ×11 = 198px、Momo ×8 = 128px（1585×992 画布）。
-- 动作用两帧「跳」：每 500ms 上下 1 个像素（= 1 × 倍数），`steps`，不用平滑的 sine 浮动。主人 Ran 是插画，保持现有的平滑动画。
-- 脚下保留现有的棕色椭圆阴影，让像素宠物「站」在木地板上。
-- 头顶气泡和名字牌沿用现有界面样式。
-
-## 状态帧
-Mochi：idle / hungry / eat / work / wait / happy / sleep。Pip、Momo 目前只有 idle。
+Mochi has idle, hungry, eat, work, wait, happy and sleep frames. Pip and Momo currently have idle only.

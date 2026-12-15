@@ -1,0 +1,11 @@
+{
+  "goal": "Ship English UI and design samples with an Orca development run inspector.",
+  "Pip": {
+    "paths": ["web/"],
+    "task": "Translate all web files to fluent English including labels, accessible text, titles and lang. Preserve the artwork. In web/app.jsx add a compact Dev button and panel in the existing style showing data.dev = {phase, goal, runId, merge, error, steps:[{actor,state,branch,commit,started,ended,usage,summary}]} or null, with expandable details and short hashes. Handle the 800px wide Orca viewport. Server wiring and archived-data translation are handled separately. No dependencies needed."
+  },
+  "Momo": {
+    "paths": ["design/", "english.test.mjs"],
+    "task": "Translate ALL Chinese and zh-CN locale tags in the design/ HTML and tokens.json into natural English. User explicitly requests translation of design sources. Preserve structure, filenames, links, art. Leave Markdown to the main developer. Also implement a real Node built-in test in english.test.mjs scanning design HTML/JSON for Han or zh-CN and validating JSON. Run node --test english.test.mjs. Do not include web or Markdown in this test."
+  }
+}

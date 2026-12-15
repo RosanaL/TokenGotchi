@@ -1,3 +1,3 @@
 # Props
 
-场景里可交互的物件。bowl-empty / bowl-full：喂食落点，16×10 格，场景里 ×8 显示（128×80）。
+The interactive bowl-empty and bowl-full are feeding targets. Scale the 16×10 sprites by eight to 128×80 in the room.

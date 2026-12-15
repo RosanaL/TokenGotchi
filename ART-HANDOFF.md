@@ -1,46 +1,45 @@
-# TokenGotchi 美术交付清单
+# TokenGotchi art delivery
 
-目标是千禧年网页宠物游戏。树屋里点宠物就能照顾它，出门后切换成操控主人逛小镇。先完成第一组，就能搭第一版喂食界面。下列尺寸是建议的设计约定，均非引擎限制。
+The Y2K web game starts with caring for pets in a treehouse and later lets the owner explore a town. These sizes are design targets. See the [current design handoff](design/tokengotchi-design/HANDOFF.md) for the latest pet exports.
 
-## 一、先画 6 个画面
+## First six screens
 
-交付一个 Figma 文件链接或 TokenGotchi.fig，页面分 Screens、Components、Art。桌面画板 1440 × 900，按下表命名，每张另导出一张同名 1× PNG 作为对照。第一轮只画 Mochi 就够，角色先用静态图。
+Deliver a Figma link or TokenGotchi.fig with Screens, Components and Art pages. Name each 1440×900 desktop board as below and export a matching 1× PNG. Static Mochi is enough for the first pass.
 
-|画板名|画面和关键操作|这张要验证什么|
-|---|---|---|
-|01-home|树屋全景，主人和 Mochi、地毯、空碗、门。底部浮动聊天栏，右下背包|宠物附近留气泡空间，地图和聊天栏不挡点击|
-|02-hungry|点 Mochi，右侧弹出约 400 × 540 的宠物卡。显示 Codex、饥饿 100%、饭碗 0 / 50,000、背包 50,000|发送暂停，保留输入草稿，主按钮「喂食」|
-|03-feed|展开零食袋，草莓、饭团、便当。拖饭团到饭碗，或点选后按「喂给 Mochi」|画普通、选中、拖动、落点高亮、不可用五种状态，提示 +25,000 和余额预览|
-|04-fed|Mochi 吃饭团，碗旁浮出 +25,000，饥饿降到 50%，碗和背包各 25,000|显示「可以工作」，恢复发送。保留宠物卡关闭入口|
-|05-working|收起卡，Mochi 打字，头顶短气泡，底栏显示本轮处理中|工作动画可循环，区分工作、等待确认和同步中|
-|06-reply|气泡「Ran，饭团真香喵！」，消耗 14,863，碗剩 10,137，饥饿 80%，背包 25,000|这轮已回答，下轮要先补餐。再喂饭团后碗为 35,137，饥饿 30%，背包 0|
+| Board | Scene and behavior |
+|---|---|
+| 01-home | Owner, Mochi, rug, empty bowl and door. Float chat at the bottom and put the bag at lower right. Keep bubbles and click targets clear of the map and chat. |
+| 02-hungry | Click Mochi for a roughly 400×540 right card. Show Codex, 100% hunger, bowl 0/50,000 and bag 50,000. Keep the draft, pause sending and highlight Feed. |
+| 03-feed | Offer berry, onigiri and bento. Drag an onigiri onto the bowl or select it and press Feed Mochi. Show normal, selected, dragging, drop target and disabled states. Preview +25,000 and the balance. |
+| 04-fed | Show Mochi eating and +25,000 by the bowl. Hunger is 50%, bowl and bag each 25,000. Enable sending, mark Ready and offer close. |
+| 05-working | Close the card. Loop typing with a short bubble and current turn status below. Distinguish work, approval and sync. |
+| 06-reply | “Ran, that was delicious!” Usage 14,863, bowl 10,137, hunger 80%, bag 25,000. Feed before sending again. Another onigiri leaves bowl 35,137, hunger 30% and bag 0. |
 
-数值都由程序填写。饥饿条越满越饿，饭碗数字越大越够用。建议只画一根饥饿条，搭配数字和表情。余额低于 16,000 时暂停新消息。界面按余额判断，别用四舍五入后的百分比。预算可以因单轮超支显示负数。账户限额另列，不能用食物重置。
+Use live numbers, one hunger bar and an expression. Higher hunger means a hungrier pet. Gate new messages below 16,000 using raw balance. Display negative balances after overruns. Keep provider limits separate from feeding.
 
-## 二、程序需要的独立素材
+## Runtime assets
 
-以下为导出尺寸，位图按显示尺寸的 2 倍准备。分层源文件自己保留一份，交接可用 Figma、AI、PSD 或矢量源文件。场景对照图可以合成，运行时素材请拆开。
+Keep layered Figma, AI, PSD or vector sources. Export separate parts at twice display size for raster art. Composite previews are fine.
 
-|文件或命名规则|内容|运行时格式与规格|
-|---|---|---|
-|home/back.png|树屋墙面、天空、地板、固定远景，别画进宠物、桌前遮挡或 UI|2880 × 1800，不透明 PNG，sRGB|
-|home/front.png|挡住角色脚的桌沿、前景盆栽等|2880 × 1800，透明 PNG，与 back 同原点，不裁空白|
-|home/door-open.png、door-closed.png|去小镇的门，两态同框|512 × 768，透明 PNG|
-|home/bowl-empty.png、bowl-full.png|饭碗，喂食目标|256 × 160，透明 PNG|
-|home/layout.svg|单独标注可走区 walk、出生点 spawn、门口 exit、碗 drop、宠物站位 pet|1440 × 900，矢量路径分组命名，作为开发参考，不显示|
-|pets/mochi/portrait.png|宠物卡头像|512 × 512，透明 PNG|
-|pets/mochi/idle.png、hungry.png、eat.png、work.png、happy.png、wait.png、sleep.png|待机、饿、吃东西、工作、完成、等确认、睡觉。首轮先画前五张|每张 512 × 512 透明 PNG，脚底中心统一在 (256,448)，不含名字、阴影、对白|
-|player/ran-idle.png|主人站姿|512 × 768，透明 PNG，脚底中心 (256,704)|
-|food/berry.svg、onigiri.svg、bento.svg|草莓、饭团、便当，分别 +5,000、+25,000、+50,000|每个 128 × 128 viewBox，或单独 256 × 256 透明 PNG|
-|ui/pet-card、snack-slot、meter、bubble、chat-bar|卡片底板、食物格、饥饿条空槽和填充、对白框及尾巴、输入框|Figma 组件，底板和装饰分离，复杂边角导出 SVG，条形填充由程序裁切|
-|ui/bag.svg、map.svg、send.svg、close.svg、feed.svg、alert.svg|背包、地图、发送、关闭、喂食、提示|单个图标 64 × 64 viewBox，普通和按下态可做 Figma variants|
-|brand/logo.svg|TokenGotchi 标志|透明 SVG，标志字转曲。另附正文和数字字体名称、字号、色板|
+| File | Specification |
+|---|---|
+| home/back.png | Opaque 2880×1800 sRGB walls, sky, floor and scenery. Exclude pets, foreground and UI. |
+| home/front.png | Transparent 2880×1800 occluders like table edges and plants. Same origin and margins as back. |
+| home/door-open.png, door-closed.png | Transparent 512×768 on identical canvases. |
+| home/bowl-empty.png, bowl-full.png | Transparent 256×160 feeding targets. |
+| home/layout.svg | Hidden 1440×900 reference with walk, spawn, exit, drop and pet paths. |
+| pets/mochi/portrait.png | Transparent 512×512 profile image. |
+| pets/mochi/{idle,hungry,eat,work,happy,wait,sleep}.png | Transparent 512×512 with feet at (256,448). Start with the first five. Leave names, shadows and dialogue separate. |
+| player/ran-idle.png | Transparent 512×768 with feet at (256,704). |
+| food/{berry,onigiri,bento}.svg | 128×128 viewBox or 256×256 transparent PNG each. Values 5K, 25K and 50K. |
+| ui/{pet-card,snack-slot,meter,bubble,chat-bar} | Figma components. Separate panels, accents, track, fill and bubble tail. Export detailed corners as SVG. Clip the fill at runtime. |
+| ui/{bag,map,send,close,feed,alert}.svg | Individual 64×64 icons. Normal and pressed variants in Figma. |
+| brand/logo.svg | Transparent with outlined lettering. Include body and numeric fonts, sizes and palette. |
 
-**动态文字不要烘进图**。名字、费用、余额、消息、按钮文案都单独做文本层。准备最低余额、背包不足、超出碗容量、用量待同步、请求失败、等待批准六种提示组件。食物来自同一背包额度，没有独立的库存数量。默认不用金币符号。
+Keep names, prices, balances, messages and button labels editable. Supply messages for low balance, insufficient bag funds, bowl overflow, pending sync, failed requests and pending approval. All food draws on one budget. Omit coin icons and item inventory counts.
 
-## 三、动效和后续场景
+## Motion and later deliveries
 
-- 动画任选一条路线。逐帧稿用 pets/mochi/eat/000.png 等连续编号，画布和锚点同静态图。建议 8–12 fps，idle、hungry、work 循环，eat、happy 单次。或交 Rive 源文件和 mochi.riv，标注状态机、输入名与播放结束事件。首版无需同时做两套。
-- 如果暂时只画角色原画，分开头、身体、耳、眼、嘴、爪、尾、食物和电脑，遮挡处补全。程序单独绘制地面阴影。设计稿中注明食物接触嘴巴的帧。
-- 第二批 07-hatch 是孵化、选模型、取名、破壳和连接失败。需要蛋壳三态、图鉴页和头像。08-town 是主人可行走的小镇，沿用 back、front、layout 三层，加主人上下左右走路序列。09-team 是多宠物分工和交接气泡。先交 1440 × 900 的 Figma 画板与 PNG 预览，玩法确认后再拆素材。
-- 交付目录建议为 design/ 放源稿、previews/ 放对照图、assets/ 下按表格路径分文件。首轮可先交 01、02、03 三张设计稿确认构图。
+Choose numbered PNGs such as pets/mochi/eat/000.png at 8–12 fps with consistent anchors, or Rive source and mochi.riv with state machine, input and completion events. Loop idle, hungry and work. Play eat and happy once. For layered drawings, separate head, body, ears, eyes, mouth, paws, tail, food and computer. Complete hidden edges. Mark mouth contact and draw the ground shadow in code.
+
+07-hatch covers model choice, naming, three egg stages, connection failure, collection and portrait. 08-town needs back, front and layout plus four walking directions. 09-team needs assignments and handoff bubbles. Deliver boards and previews before splitting assets. Store sources in design/, comparisons in previews/ and runtime files in assets/. Start with 01–03 to check composition.

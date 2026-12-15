@@ -1,19 +1,7 @@
 # PixelButton
 
-果冻糖果色像素按钮：悬停上浮 4px，按下下沉 4px 并吃掉底边——按起来像真按键。
+Use a solid pixel key for actions. Choose one --yellow primary action per screen. Default pink covers branding and adoption. Use --mint for success, --lilac for skills and rare items, --sky for navigation, --plain for secondary actions and cancel, and --sm for compact spaces. Gray out disabled actions and explain why, e.g. “Low budget”.
 
-## 什么时候用
-一切可点击的行动。默认 `.tg-btn`（shell-pink），一屏最多一个 `--yellow`（主行动 = A 键）。
+Raise 4px on hover to reveal bevel-shade. Press down 4px, shorten the 8px bottom edge to 4px and reverse the bevel in one 60ms steps(1) frame. Release to reset and trigger RewardPop if earned. Use a 4px candy-sky focus ring with an 8px offset. Optional 8-bit beeps sound higher on the primary action.
 
-## 变体
-`--yellow` 主行动 · 默认 pink 品牌/领养 · `--mint` 完成/确认好事 · `--lilac` 技能与稀有 · `--sky` 导航 · `--plain` 次要/取消 · `--sm` 紧凑 · `[disabled]` 灰掉并说明原因（「预算不足」而不是「不可用」）。
-
-## 手感
-- **悬停**：上浮 4px，底部露出一层 bevel-shade 影子。
-- **按下**：下沉 4px，8px 底边缩成 4px，倒角反转（亮边变暗边）。60ms `steps(1)`，一帧到位，不渐变。
-- **松开**：回到原位；如果触发了奖励，同时播放 RewardPop。
-- 焦点：4px candy-sky 外框，离按钮 8px。
-- 声音（可选）：按下 8-bit「哔」，主行动高一个音。
-
-## 写法
-按钮文字是动词：「喂食」「开始工作」「批准」。最多 4 个汉字或 12 个字母。
+Use verbs of up to 12 letters, such as Feed, Start work or Approve.

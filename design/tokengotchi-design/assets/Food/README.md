@@ -1,3 +1,3 @@
 # Food
 
-12×12 彩色像素食物，ink 描边。每种食物 = 一档 Token 预算：草莓 +5,000、饭团 +25,000、便当 +50,000。默认 48px 显示在 ItemSlot 里。
+Each 12×12 food sprite has an ink outline and appears at 48px in ItemSlot. Berry adds 5,000 tokens, onigiri 25,000 and bento 50,000.

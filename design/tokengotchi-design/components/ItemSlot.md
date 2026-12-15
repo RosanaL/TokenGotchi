@@ -1,14 +1,8 @@
 # ItemSlot
 
-背包格子：12×12 像素物品 ×4，右上数量角标，下方数值。可拖拽喂食。
+Use slots for the backpack, store, food and equipment (MCP tools).
 
-## 什么时候用
-背包、商店货架、喂食栏、装备栏（MCP 工具 = 装备）。
-
-## 规则
-- 物品图 12×12 格 × 4 = 48px，放在 72×88 的格子里。
-- 右上数量角标 `.tg-slot__qty`（ink 底 + surface-200 字），下方数值 `.tg-slot__val`（食物写 Token 数，K = 千）。
-- 悬停：格子变 surface-300，物品「跳」一下（上移 4px 一帧）。选中：内圈 4px candy-yellow。
-- 空格 `.is-empty`：track 色虚框，不可点。
-- 拖拽喂食：拖起时物品跟随光标，宠物切到张嘴帧；放下后播放 RewardPop「+5,000」并让饱腹度逐格涨。
-- 食物 = 预算分配，不是真充值。商店里要写清楚。
+- Show a 12×12 sprite at 4× inside a 72×88 slot. Put .tg-slot__qty in surface-200 over ink at the top right and .tg-slot__val below. K means 1,000 tokens.
+- Hover uses surface-300 and a one-frame 4px hop. Selection adds a 4px candy-yellow inset. Disable .is-empty and outline it with a dashed track border.
+- On drag, follow the pointer and show an open mouth. On drop, show a RewardPop such as +5,000 and fill the meter one cell at a time.
+- Explain in the store that feeding allocates local budget. It cannot buy provider credit.

@@ -53,7 +53,7 @@ test('verify team recommendations against actual ledger thresholds and overflow'
  b.grant(90000);b.feed('m','bento')
  const spend=total=>b.sync('s',()=>({thread:'t',total}))
  spend(4999)
- assert.throws(()=>b.feed('m','berry'),/容量/)
+ assert.throws(()=>b.feed('m','berry'),/capacity/)
  assert.equal(b.pantry(),40000)
  spend(5000);b.feed('m','berry')
  assert.equal(b.view('m').remaining,50000)
