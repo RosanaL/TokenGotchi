@@ -1,0 +1,73 @@
+/* TokenGotchi — generated from tokens.json */
+:root, [data-theme="light"] {
+  --surface-100: #fff3dc;
+  --surface-200: #fffaf0;
+  --surface-300: #ffe8c2;
+  --track: #efe2cf;
+  --ink: #2b1d2e;
+  --ink-muted: #7a6474;
+  --outline: #2b1d2e;
+  --on-candy: #2b1d2e;
+  --shell-pink: #ff8fb1;
+  --shell-pink-deep: #e0567f;
+  --candy-yellow: #ffd23f;
+  --candy-mint: #6fd6b0;
+  --candy-sky: #7cc4ff;
+  --candy-lilac: #b79cff;
+  --signal-low: #ef5b5b;
+  --signal-ok: var(--candy-mint);
+  --signal-warn: var(--candy-yellow);
+  --lcd-100: #c7d9a4;
+  --lcd-ghost: #b3c88f;
+  --lcd-ink: #1f2b16;
+  --bevel-light: rgba(255,255,255,0.5);
+  --bevel-shade: rgba(43,29,46,0.2);
+  --fur-mochi: #ffa94d;
+  --shadow-pixel: 4px 4px 0 0 #2b1d2e;
+  --shadow-pixel-sm: 2px 2px 0 0 #2b1d2e;
+}
+[data-theme="dark"] {
+  --surface-100: #1f1726;
+  --surface-200: #2b2033;
+  --surface-300: #3a2c45;
+  --track: #3a2c45;
+  --ink: #fff1e0;
+  --ink-muted: #c2adbd;
+  --outline: #0b0710;
+  --lcd-100: #b6d98a;
+  --lcd-ghost: #a3c878;
+  --bevel-light: rgba(255,255,255,0.35);
+  --bevel-shade: rgba(0,0,0,0.3);
+  --shadow-pixel: 4px 4px 0 0 #0b0710;
+  --shadow-pixel-sm: 2px 2px 0 0 #0b0710;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-0: 0px;
+  --radius-round: 50%;
+  --radius-shell: 48%;
+  --sprite-grid: 32;
+  --item-grid: 12;
+  --icon-grid: 8;
+  --sprite-scale: 4;
+  --frame-idle: 500ms;
+  --frame-fast: 125ms;
+  --frame-press: 60ms;
+  --font-display: "Silkscreen", "DotGothic16", monospace;
+  --font-body: "DotGothic16", "PingFang SC", monospace;
+  --font-numeric: "Press Start 2P", "Silkscreen", monospace;
+}
+.title-xl { font-family: var(--font-display); font-size: 32px; line-height: 40px; font-weight: 700; }
+.title-lg { font-family: var(--font-display); font-size: 24px; line-height: 32px; font-weight: 700; }
+.title-md { font-family: var(--font-display); font-size: 16px; line-height: 24px; font-weight: 700; }
+.label { font-family: var(--font-display); font-size: 12px; line-height: 16px; font-weight: 400; }
+.body-lg { font-family: var(--font-body); font-size: 32px; line-height: 40px; font-weight: 400; }
+.body { font-family: var(--font-body); font-size: 16px; line-height: 24px; font-weight: 400; }
+.caption { font-family: var(--font-body); font-size: 12px; line-height: 16px; font-weight: 400; }
+.num-lg { font-family: var(--font-numeric); font-size: 16px; line-height: 24px; font-weight: 400; }
+.num-sm { font-family: var(--font-numeric); font-size: 8px; line-height: 12px; font-weight: 400; }

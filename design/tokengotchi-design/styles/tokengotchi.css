@@ -1,0 +1,130 @@
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap');
+/* TokenGotchi — pixel UI kit. Every size is a multiple of 4px (one pixel). No gradients, no blur, no border-radius. */
+.tg-page{font-family:var(--font-body);color:var(--ink);background-color:var(--surface-100);
+ background-image:linear-gradient(45deg,var(--surface-300) 25%,transparent 25%,transparent 75%,var(--surface-300) 75%),linear-gradient(45deg,var(--surface-300) 25%,transparent 25%,transparent 75%,var(--surface-300) 75%);
+ background-size:16px 16px;background-position:0 0,8px 8px;padding:var(--space-8);}
+.tg-sprite{image-rendering:pixelated;display:block}
+/* the notched pixel frame: four 4px edges, corners left out */
+.tg-frame{background:var(--surface-200);margin:4px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline);}
+.tg-frame--float{box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline);}
+
+/* PixelButton */
+.tg-btn{--fill:var(--shell-pink);font-family:var(--font-display);font-size:12px;line-height:16px;letter-spacing:0;color:var(--on-candy);
+ background:var(--fill);border:0;padding:8px 16px;margin:4px 4px 8px;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:8px;
+ box-shadow:0 -4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),0 8px 0 0 var(--outline),inset 4px 4px 0 0 var(--bevel-light),inset -4px -4px 0 0 var(--bevel-shade);
+ transition:transform 60ms steps(1),box-shadow 60ms steps(1);}
+.tg-btn:hover{transform:translateY(-4px);box-shadow:0 -4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),0 8px 0 0 var(--outline),0 12px 0 0 var(--bevel-shade),inset 4px 4px 0 0 var(--bevel-light),inset -4px -4px 0 0 var(--bevel-shade);}
+.tg-btn:active,.tg-btn.is-pressed{transform:translateY(4px);box-shadow:0 -4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),0 4px 0 0 var(--outline),inset 4px 4px 0 0 var(--bevel-shade);}
+.tg-btn:focus-visible{outline:4px solid var(--candy-sky);outline-offset:8px}
+.tg-btn[disabled]{--fill:var(--track);color:var(--ink-muted);cursor:not-allowed;transform:none}
+.tg-btn--yellow{--fill:var(--candy-yellow)}.tg-btn--mint{--fill:var(--candy-mint)}.tg-btn--sky{--fill:var(--candy-sky)}.tg-btn--lilac{--fill:var(--candy-lilac)}
+.tg-btn--plain{--fill:var(--surface-200);color:var(--ink)}
+.tg-btn--sm{padding:4px 8px;font-size:12px}
+.tg-btn--lg{padding:12px 24px;font-size:16px;line-height:24px}
+.tg-btn img{image-rendering:pixelated}
+
+/* GameWindow */
+.tg-win{background:var(--surface-200);margin:4px;box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline);}
+.tg-win__bar{display:flex;align-items:center;gap:8px;background:var(--candy-sky);color:var(--on-candy);padding:4px 8px;font-family:var(--font-display);font-size:16px;line-height:24px;font-weight:700;
+ box-shadow:inset 0 4px 0 0 var(--bevel-light),inset 0 -4px 0 0 var(--outline);padding-bottom:8px}
+.tg-win__bar .tg-win__title{flex:1}
+.tg-win__ctl{width:20px;height:20px;background:var(--surface-200);box-shadow:inset 0 0 0 4px var(--outline);display:grid;place-items:center;font-family:var(--font-numeric);font-size:8px;line-height:8px;color:var(--ink)}
+.tg-win__ctl--x{background:var(--shell-pink);color:var(--on-candy)}
+.tg-ticker{overflow:hidden;white-space:nowrap;background:var(--candy-yellow);color:var(--on-candy);font-size:16px;line-height:24px;box-shadow:inset 0 -4px 0 0 var(--outline)}
+.tg-ticker>span{display:inline-block;padding-left:100%;animation:tg-marquee 20s steps(160) infinite}
+.tg-tabs{display:flex;gap:4px;padding:8px 8px 0;background:var(--surface-300);box-shadow:inset 0 -4px 0 0 var(--outline)}
+.tg-tab{font-family:var(--font-body);font-size:16px;line-height:24px;padding:4px 12px 8px;background:var(--track);color:var(--ink-muted);
+ box-shadow:0 -4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline);margin:4px 4px 0;cursor:pointer}
+.tg-tab.is-active{background:var(--surface-200);color:var(--ink);position:relative;z-index:1;padding-bottom:12px;margin-bottom:-4px}
+.tg-win__body{padding:16px}
+
+/* EggDevice */
+.tg-egg{width:272px;height:312px;background:var(--shell-pink);border:4px solid var(--outline);border-radius:50% 50% 46% 46% / 58% 58% 42% 42%;
+ box-shadow:inset -12px -16px 0 0 var(--shell-pink-deep),inset 12px 12px 0 0 var(--bevel-light);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.tg-lcd{width:168px;background-color:var(--lcd-100);padding:8px;color:var(--lcd-ink);
+ background-image:linear-gradient(var(--lcd-ghost) 1px,transparent 1px),linear-gradient(90deg,var(--lcd-ghost) 1px,transparent 1px);background-size:4px 4px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),0 0 0 8px var(--surface-200),0 0 0 12px var(--outline);margin:12px}
+.tg-lcd__row{display:flex;justify-content:space-between;align-items:center;height:20px}
+.tg-lcd__row img{opacity:.25}.tg-lcd__row img.is-on{opacity:1}
+.tg-lcd__stage{height:80px;display:grid;place-items:center}
+.tg-lcd__num{font-family:var(--font-numeric);font-size:8px;line-height:12px}
+.tg-keys{display:flex;gap:16px;align-items:flex-end}
+.tg-key{width:28px;height:28px;border-radius:var(--radius-round);background:var(--candy-yellow);border:4px solid var(--outline);box-shadow:inset -4px -4px 0 0 var(--bevel-shade);cursor:pointer;transition:transform 60ms steps(1)}
+.tg-key:nth-child(2){transform:translateY(8px)}
+.tg-key:active{box-shadow:inset 4px 4px 0 0 var(--bevel-shade)}
+.tg-bob{animation:tg-bob 1000ms steps(1) infinite}
+
+/* StatMeter */
+.tg-stat{display:grid;grid-template-columns:72px auto 64px;align-items:center;gap:8px;font-size:16px;line-height:24px}
+.tg-stat__val{font-family:var(--font-numeric);font-size:8px;line-height:12px;color:var(--ink-muted);text-align:right}
+.tg-meter{display:flex;gap:4px;padding:4px;background:var(--surface-200);box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline);margin:4px}
+.tg-meter i{width:8px;height:12px;background:var(--track)}
+.tg-meter i.on{background:var(--signal-ok);box-shadow:inset 0 4px 0 0 var(--bevel-light)}
+.tg-meter.is-warn i.on{background:var(--signal-warn)}
+.tg-meter.is-low i.on{background:var(--signal-low)}
+.tg-meter.is-low i.on:last-of-type{animation:tg-blink 500ms steps(1) infinite}
+.tg-hearts{display:flex;gap:4px}
+
+/* SpeechBubble */
+.tg-bubble{position:relative;display:inline-block;max-width:280px;background:var(--surface-200);padding:8px 12px;font-size:16px;line-height:24px;margin:4px 4px 20px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline)}
+.tg-bubble::before{content:"";position:absolute;left:16px;bottom:-12px;width:8px;height:8px;background:var(--surface-200);box-shadow:-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),0 4px 0 0 var(--outline)}
+.tg-bubble::after{content:"";position:absolute;left:12px;bottom:-16px;width:4px;height:4px;background:var(--outline)}
+.tg-bubble--ask{background:var(--candy-yellow);color:var(--on-candy)}.tg-bubble--ask::before{background:var(--candy-yellow)}
+.tg-bubble__dots::after{content:"";animation:tg-dots 1500ms steps(1) infinite}
+
+/* ItemSlot */
+.tg-slot{width:72px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--surface-200);position:relative;cursor:grab;margin:4px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),inset 4px 4px 0 0 var(--surface-300)}
+.tg-slot:hover{background:var(--surface-300)}
+.tg-slot:hover img{animation:tg-hop 250ms steps(1) 1}
+.tg-slot.is-selected{box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),inset 0 0 0 4px var(--candy-yellow)}
+.tg-slot__qty{position:absolute;right:4px;top:4px;font-family:var(--font-numeric);font-size:8px;line-height:12px;background:var(--ink);color:var(--surface-200);padding:0 2px}
+.tg-slot__val{font-family:var(--font-numeric);font-size:8px;line-height:12px;color:var(--ink-muted)}
+.tg-slot.is-empty{cursor:default;box-shadow:0 -4px 0 0 var(--track),0 4px 0 0 var(--track),-4px 0 0 0 var(--track),4px 0 0 0 var(--track)}
+
+/* Badge & RewardPop */
+.tg-badge{display:inline-block;font-family:var(--font-display);font-size:12px;line-height:16px;padding:0 4px;background:var(--fill,var(--candy-yellow));color:var(--on-candy);box-shadow:0 0 0 2px var(--outline),var(--shadow-pixel-sm)}
+.tg-badge--new{--fill:var(--shell-pink);animation:tg-blink 500ms steps(1) infinite;transform:rotate(-8deg)}
+.tg-pop{font-family:var(--font-numeric);font-size:16px;line-height:24px;color:var(--candy-yellow);
+ text-shadow:4px 0 0 var(--outline),-4px 0 0 var(--outline),0 4px 0 var(--outline),0 -4px 0 var(--outline),4px 4px 0 var(--outline);animation:tg-float 1000ms steps(8) infinite}
+.tg-banner{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:24px;line-height:32px;font-weight:700;padding:8px 16px;background:var(--candy-lilac);color:var(--on-candy);
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline);margin:4px}
+
+/* PetCard */
+.tg-pet{display:grid;grid-template-columns:auto 1fr;gap:16px;padding:16px;width:420px}
+.tg-pet__portrait{background-color:var(--surface-300);padding:0;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline);margin:4px;align-self:start}
+.tg-pet__name{font-family:var(--font-display);font-size:16px;line-height:24px;font-weight:700;display:flex;gap:8px;align-items:center}
+.tg-pet__meta{font-size:12px;line-height:16px;color:var(--ink-muted);margin-bottom:8px}
+.tg-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.tg-chip{font-size:12px;line-height:16px;padding:0 4px;background:var(--surface-300);box-shadow:0 0 0 2px var(--outline)}
+
+/* RoomScene — the main game screen: scene pixels 4px, character pixels 8px, UI pixels 4px */
+.tg-scene .tg-bubble{font-size:16px}
+.tg-scene{position:relative;width:1440px;height:900px;overflow:hidden;background:var(--wood-dark);font-family:var(--font-body);color:var(--ink)}
+.tg-scene__bg{position:absolute;inset:0;width:1440px;height:900px;image-rendering:pixelated}
+.tg-actor{position:absolute;display:flex;flex-direction:column;align-items:center}
+.tg-actor img{image-rendering:pixelated;display:block}
+.tg-nametag{font-family:var(--font-display);font-size:16px;line-height:24px;font-weight:700;padding:0 8px;background:var(--surface-200);color:var(--ink);margin-top:-16px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline)}
+.tg-hud{position:absolute;display:flex;gap:16px;align-items:center}
+.tg-logo{font-family:var(--font-display);font-size:32px;line-height:40px;font-weight:700;color:var(--on-candy);background:var(--candy-yellow);padding:8px 16px;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline),inset 4px 4px 0 0 var(--bevel-light),inset -4px -4px 0 0 var(--bevel-shade)}
+.tg-counter{display:flex;align-items:center;gap:8px;font-family:var(--font-numeric);font-size:16px;line-height:24px;padding:8px 12px;background:var(--surface-200);color:var(--ink);
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline)}
+.tg-iconbtn{width:80px;height:80px;padding:0;justify-content:center}
+.tg-iconbtn img{width:40px;height:40px;image-rendering:pixelated}
+.tg-chatbar{display:flex;align-items:center;gap:12px;width:720px;padding:12px;background:var(--candy-sky);
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline),8px 8px 0 0 var(--outline),inset 4px 4px 0 0 var(--bevel-light)}
+.tg-chatbar__input{flex:1;font-family:var(--font-body);font-size:16px;line-height:24px;padding:12px 16px;background:var(--surface-200);color:var(--ink-muted);border:0;
+ box-shadow:0 -4px 0 0 var(--outline),0 4px 0 0 var(--outline),-4px 0 0 0 var(--outline),4px 0 0 0 var(--outline)}
+.tg-chatbar .tg-btn{margin:4px}
+@keyframes tg-bob{0%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes tg-hop{0%{transform:translateY(-4px)}}
+@keyframes tg-blink{50%{visibility:hidden}}
+@keyframes tg-marquee{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@keyframes tg-float{0%{transform:translateY(0);opacity:1}75%{opacity:1}100%{transform:translateY(-32px);opacity:0}}
+@keyframes tg-dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.tg-bob,.tg-pop,.tg-ticker>span,.tg-badge--new,.tg-meter i{animation:none!important}}

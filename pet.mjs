@@ -1,0 +1,153 @@
+import {ledger,minimum,capacity} from './budget.mjs'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {DatabaseSync} from 'node:sqlite'
+import {mkdirSync,readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {join} from 'node:path'
+import {randomUUID} from 'node:crypto'
+import {createAdapter,orca} from './orca.mjs'
+
+const dir=fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
+
+const api=createAdapter()
+const root=join(dir,'.tokengotchi')
+process.umask(0o077)
+mkdirSync(root,{recursive:true})
+export const db=new DatabaseSync(join(root,'pets.sqlite'))
+db.exec('PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA busy_timeout=5000')
+const stmt=sql=>db.prepare(sql)
+if (!stmt('PRAGMA user_version').get().user_version) {
+  db.exec(readFileSync(join(dir,'schema.sql'),'utf8'))
+}
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS pet_unique_name ON pets(name COLLATE NOCASE)")
+stmt("INSERT OR IGNORE INTO workspace VALUES (1,'local',?,'TokenGotchi')").run('path:'+dir)
+function transaction(fn){
+  db.exec('BEGIN IMMEDIATE')
+  try {fn(); db.exec('COMMIT')} catch(e){ db.exec('ROLLBACK'); throw e }
+}
+async function hatch(name,model){
+  const id=randomUUID()
+  stmt("INSERT INTO pets(id,name,species,role,default_agent,default_model,created_at) VALUES(?,?,?,'程序员','codex',?,?)")
+    .run(id,name,name==='Pip'?'seal':name==='Momo'?'rabbit':'cat',model,Date.now())
+  let sid
+  try {sid=await api.launch(model,dir)}
+  catch(e){stmt('DELETE FROM pets WHERE id=?').run(id); throw e}
+  console.log('Orca session:',sid)
+  stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,'codex',?,?)")
+    .run(sid,id,sid,dir,model,Date.now())
+  try {await orca('chat','rename','--session',sid,'--name',name+' · TokenGotchi')}
+  catch(e){console.warn('Rename skipped:',e.message)}
+}
+export async function runPet(action,name,...args){
+  if(stmt('SELECT orca_workspace FROM workspace').get().orca_workspace!=='path:'+dir)
+    throw Error('Wrong workspace')
+  const budget=ledger(db)
+  if(action==='grant'||action==='pantry'){
+    if(action==='grant') budget.grant(Number(name),args[0])
+    console.log('背包余额',budget.pantry(),'tokens')
+    return
+  }
+  if(!['hatch','talk','status','history','feed','stats','renew'].includes(action) || !name?.trim() || name!==name.trim())
+    throw Error('node pet.mjs hatch|talk|status|history|stats|feed NAME ... | grant N | pantry')
+  if(action==='hatch') await hatch(name,args[0] || 'gpt-6.3-astra')
+  const pet=stmt('SELECT p.id AS petId,p.name,p.role,s.model,s.id FROM pets p JOIN sessions s ON s.pet_id=p.id WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1').get(name)
+  if(!pet) throw Error('Pet not found: '+name)
+  const {id}=pet
+  if(action==='renew'){
+    const current=await api.read(id)
+    if(['working','blocked','waiting'].includes(current.state)) throw Error('先在 Orca 处理当前任务')
+    budget.sync(id)
+    const sid=await api.launch(pet.model,dir)
+    transaction(()=>{
+      if(!stmt('UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL').run(Date.now(),id).changes)
+        throw Error('会话已切换')
+      stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,'codex',?,?)")
+        .run(sid,pet.petId,sid,dir,pet.model,Date.now())
+      stmt('INSERT INTO meters VALUES(?,NULL,0,0,0)').run(sid)
+    })
+    await orca('chat','rename','--session',sid,'--name',name+' · 树屋').catch(()=>{})
+    return
+  }
+  const display=()=>{
+    const v=budget.view(pet.petId)
+    console.log(pet.name, v.pending?'待同步':v.hungry?'饿了':'可工作',
+      '· 饥饿值',v.hunger+'%', '· 饭碗',v.remaining+'/'+capacity,
+      '· 已消耗',v.used,'· 背包',v.available,'tokens')
+  }
+  if(action==='feed'||action==='stats'||action==='talk'){
+    const delta=budget.sync(id)
+    if(delta) console.log('同步扣除',delta,'tokens')
+    if(action==='feed') console.log('喂食',args[0],'+'+budget.feed(pet.petId,args[0],args[1]))
+    display()
+    if(action!=='talk') return
+  }
+  let previous
+  function observe(s){
+    const now=Date.now()
+    transaction(()=>{
+      stmt(`INSERT INTO session_status(session_id,state,tool_name,attention_reason,observed_at)
+        VALUES(?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET state=excluded.state,
+        tool_name=excluded.tool_name,attention_reason=excluded.attention_reason,observed_at=excluded.observed_at`)
+        .run(id,['idle','unknown','error'].includes(s.state)?null:s.state,s.tool,s.reason,now)
+      // This Orca version supplies no message IDs. Mirror its rolling window only.
+      stmt("DELETE FROM messages WHERE session_id=? AND source_id LIKE 'window:%'").run(id)
+      const add=stmt('INSERT INTO messages VALUES(?,?,?,?,?,?)')
+      s.entries.forEach((e,i)=>{
+        if(e.kind==='message' && ['user','assistant','system','tool'].includes(e.role) && e.text)
+          add.run(id+':'+i,id,'window:'+i,e.role,e.text,now)
+      })
+    })
+    if(previous!==s.state) console.log(pet.name+' · '+s.state,s.tool||'',s.reason||'')
+    previous=s.state
+  }
+  if(action==='talk'){
+    const monitor=typeof args.at(-1)==='function'?args.pop():null
+    const text=args.join(' ').trim()
+    if(!text) throw Error('Empty message')
+    // SQLite releases this separate local mutex on process exit.
+    const lock=new DatabaseSync(join(root,'talk-'+pet.petId+'.sqlite'))
+    try {
+      lock.exec('BEGIN IMMEDIATE')
+      budget.sync(id)
+      budget.check(pet.petId)
+      const before=budget.counter(id)
+      try {
+        const reply=await api.talk(id,'你是 TokenGotchi 的'+(name==='Mochi'?'猫咪':name==='Pip'?'小海豹':'兔子')+pet.role+' '+pet.name+'。用户说：'+text,s=>{observe(s);monitor?.(s.state)},monitor?240000:120000)
+        budget.pending(id,before)
+        if(isCli) console.log(reply)
+        return reply
+      } finally {
+        let delta=budget.sync(id)
+        for(let i=0;!delta && budget.view(pet.petId).pending && i<12;i++){
+          await sleep(400)
+          delta=budget.sync(id)
+        }
+        if(delta) console.log('本次同步扣除',delta,'tokens')
+        display()
+      }
+    } finally {lock.close()}
+  } else {
+    observe(await api.read(id))
+    if(action!=='history'){
+      try {budget.sync(id); display()} catch(e){console.warn('用量未同步:',e.message)}
+    }
+    if(action==='history') for(const row of stmt('SELECT author,body FROM messages WHERE session_id=? ORDER BY rowid').all(id))
+      console.log(row.author+':',row.body)
+  }
+}
+
+export function room(names){
+  const budget=ledger(db)
+  return names.map(name=>{
+    const pet=stmt(`SELECT p.id AS petId,s.id,s.model,t.state,t.attention_reason AS reason
+      FROM pets p JOIN sessions s ON s.pet_id=p.id LEFT JOIN session_status t ON t.session_id=s.id
+      WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1`).get(name)
+    if(!pet)return {name,available:budget.pantry()}
+    const messages=stmt("SELECT author,body,session_id<>? AS archived FROM messages JOIN sessions ON session_id=sessions.id WHERE pet_id=? AND author IN ('user','assistant') ORDER BY started_at,messages.rowid").all(pet.id,pet.petId)
+    for(const m of messages) if(m.author==='user')m.body=m.body.replace(/^你是 TokenGotchi 的(?:猫咪|小海豹|兔子)程序员 [^。]+。用户说：/,'')
+    return {name,active:true,model:pet.model,state:pet.state,reason:pet.reason,messages,
+      ...budget.view(pet.petId),capacity,minimum}
+  })
+}
+const isCli=process.argv[1]===fileURLToPath(import.meta.url)
+if(isCli) try {await runPet(...process.argv.slice(2))} catch(e){console.error(e.message);process.exitCode=1} finally {db.close()}
