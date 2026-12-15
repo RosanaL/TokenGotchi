@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-body{margin:0;background:#163956;color:#081b46;font-family:"Arial Rounded MT Bold","PingFang SC",sans-serif;font-weight:800}
+body{margin:0;background:#163956;color:#081b46;font-family:"Arial Rounded MT Bold",Arial,sans-serif;font-weight:800}
 main{height:100dvh;display:grid;place-items:center}
 .stage{position:relative;width:min(100vw,159.778dvh);aspect-ratio:1585/992;overflow:hidden;container-type:inline-size;background:#60dfcf}
 #game,canvas{width:100%;height:100%;display:block;cursor:pointer}
@@ -28,9 +28,9 @@ header button{font-size:3.4cqw;color:white;line-height:1;width:6.4cqw;height:5cq
 .bowl{left:51.4%;top:77%;width:6.5%;height:5%;background:linear-gradient(110deg,#32deff,#168afa,#06dfff);border:.21cqw solid #041747;border-radius:50% 50% 32% 32%;color:white;font-size:1.45cqw;box-shadow:0 .22cqw #98674288;padding-top:.7cqw}
 .bowl:before{content:'';position:absolute;top:-7%;left:10%;width:74%;height:38%;border-radius:50%;background:#0072c1;border:.16cqw solid white}
 .target{outline:.32cqw dashed #007dff;background-color:#fff7}
-.card{width:31%;right:2%;top:18%;padding:1.2cqw;font-size:1.32cqw;border-radius:2.7cqw}
+.card{width:31%;max-height:67%;overflow:auto;scrollbar-width:thin;right:2%;top:18%;padding:1.2cqw;font-size:1.32cqw;border-radius:2.7cqw}
 h2,.sub,.foot{color:white;text-shadow:0 .17cqw #083378}
-h2{font-size:2.85cqw;text-align:center;margin:0 0 .75cqw;line-height:1.23;-webkit-text-stroke:.32cqw #07235c;paint-order:stroke fill}
+h2{padding:0 3.5cqw;font-size:2.4cqw;text-align:center;margin:0 0 .75cqw;line-height:1.23;-webkit-text-stroke:.32cqw #07235c;paint-order:stroke fill}
 .close{position:absolute;right:.9cqw;top:.83cqw;font:900 2.6cqw/1 Arial;color:white;width:3.55cqw;height:3.55cqw;background:linear-gradient(#ff9791,#ff332b);box-shadow:inset 0 .2cqw #ffcfbf,0 .18cqw #983139}
 section,.foods button,.avatar,.friend{border:.19cqw solid #144798;border-radius:1.7cqw;box-shadow:inset 0 0 0 .22cqw #fff9;background:linear-gradient(#f6ffff,#a6e8ff);padding:1cqw}
 .profile,.foods,.foot,.sub,.friend{display:flex;align-items:center;gap:.78cqw}
@@ -49,7 +49,7 @@ small{font-size:1.1cqw}
 .foot{font-size:1.13cqw}
 .foot button{color:white}
 .foods{gap:.45cqw;padding:.65cqw}
-.foods button{width:33%;padding:.42cqw;font-size:1.03cqw;border-radius:1.1cqw;white-space:nowrap;background:linear-gradient(white,#88e4ff)}
+.foods button{width:33%;padding:.42cqw;font-size:1.03cqw;border-radius:1.1cqw;white-space:normal;background:linear-gradient(white,#88e4ff)}
 .foods i{width:84%;margin:.23cqw auto .4cqw}
 .foods button:hover,.friend:hover{background:#fff399}
 .friend,.yellow,.link{display:block;width:100%;padding:.68cqw;margin:.4cqw auto}
@@ -72,9 +72,9 @@ input{border:.22cqw solid #0c235e;min-width:0;flex:1;border-radius:3cqw;height:9
 .actor.selected{z-index:1}
 aside,form,.toast{z-index:2}
 .toast{max-width:54%;left:34%;bottom:14%}
-.launchTeam{width:auto;padding:0 1.4cqw;font-size:1.65cqw}
-.card.team{width:33%;top:13%;right:1.5%;padding:.8cqw 1cqw}
-.team h2{font-size:2.25cqw;margin:.25cqw 0 .7cqw}
+.launch{width:auto;padding:0 1.4cqw;font-size:1.65cqw}
+.card.team,.card.dev{width:33%;max-height:72%;top:13%;right:1.5%;padding:.8cqw 1cqw}
+.team h2,.dev h2{font-size:2.25cqw;margin:.25cqw 0 .7cqw}
 .team section{font-size:1.16cqw;line-height:1.48}
 .roster{display:flex;justify-content:space-around;text-align:center;padding:.45cqw}
 .roster button{display:grid;grid-template-rows:4cqw auto auto;place-items:center;width:32%}
@@ -92,3 +92,19 @@ aside,form,.toast{z-index:2}
 .team .yellow{margin:.6cqw 0 .3cqw;font-size:1.3cqw}
 .team .yellow:disabled{opacity:.7}
 .error{color:#af102d}
+.card.dev{width:38%}
+.dev section{font-size:max(12px,1.2cqw);line-height:1.45;max-height:38cqw}
+.dev .phase{display:flex;justify-content:space-between;align-items:center;text-transform:capitalize;color:#124e94}
+.dev small{font-size:.9em;text-transform:none}
+.dev dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25em .75em;margin:.6em 0}
+.dev dd{margin:0;font-weight:500}
+.dev summary{padding:.35em 0}
+.dev summary code{color:#175a9a}
+.dev summary:hover{color:#0066bc}
+@container (max-width:900px){
+ .card{top:13%;width:36%;max-height:72%;font-size:1.5cqw}
+ .card.team,.card.dev{width:41%}
+ .foods button,.info>div,small,.foot,.roster small,.step small{font-size:1.3cqw}
+ .team section,.mission textarea,.team .yellow{font-size:1.5cqw}
+ .mission textarea{height:8.5cqw}
+}
