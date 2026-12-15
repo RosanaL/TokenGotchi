@@ -1,3 +1,7 @@
+import {routeKey} from './profiles.mjs'
+import {profiles} from './pet.mjs'
+import {connectGoogle} from './providers.mjs'
+import {readyForRun,catalog} from './models.mjs'
 import {models} from './models.mjs'
 import {development,startDevelopment} from './development.mjs'
 import {createServer} from 'node:http'
@@ -8,6 +12,9 @@ import {runPet,room,tokenHistory} from './pet.mjs'
 import {startTeam,currentTeam,prepareTeam} from './team.mjs'
 import {foods} from './budget.mjs'
 
+// Provider configuration has already been read. Keep Google keys out of subprocesses.
+delete process.env.GEMINI_API_KEY
+delete process.env.GOOGLE_API_KEY
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const host='127.0.0.1:4317'
 const origin='http://'+host
@@ -37,6 +44,7 @@ createServer(async(req,res)=>{
       return res.end(contents)
     }
     if(req.method==='GET' && url.startsWith('/api/tokens/') && names.includes(url.slice(12)))return response(res,tokenHistory(url.slice(12)))
+    if(req.method==='GET' && url.startsWith('/api/models/'))return response(res,await catalog(url.slice(12)))
     if(req.method==='GET' && url==='/api/models')return response(res,await models())
     if(req.method==='GET' && url==='/api/room')return response(res,view())
     if(req.method!=='POST'||url!=='/api/action'||req.headers.origin!==origin||
@@ -44,8 +52,23 @@ createServer(async(req,res)=>{
     let raw=''
     req.setEncoding('utf8')
     for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Message too long')}
-    const {action,name,value,key}=JSON.parse(raw)
+    const {action,name,value,key,route}=JSON.parse(raw)
     if(development()?.active)throw Error('Development in progress. Check Dev for updates.')
+    if(['talk','team','develop'].includes(action)&&route!==routeKey(room(names)))throw Error('Team changed. Refresh before sending.')
+    if(action==='connectGoogle'){
+      if(busy.size||currentTeam()?.finished===null)throw Error('Wait for current actions to finish.')
+      busy.set('google',action)
+      try{return response(res,await connectGoogle(value))}
+      finally{busy.delete('google')}
+    }
+    if(busy.has('google'))throw Error('Connecting Google.')
+    if(action==='team'||action==='develop'){
+      if(busy.size||currentTeam()?.finished===null)throw Error('Wait for current actions to finish.')
+      busy.set('preflight',action)
+      try{await readyForRun(profiles.roster())}
+      finally{busy.delete('preflight')}
+    }
+    if(busy.has('preflight'))throw Error('Checking the team.')
     if(action==='develop'){
       if(busy.size||typeof key!=='string')throw Error('Wait for current actions to finish.')
       startDevelopment(value,key).catch(e=>console.error('Development:',e.message))

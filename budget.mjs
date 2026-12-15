@@ -43,7 +43,20 @@ export function ledger(db){
     try {const r=fn();db.exec('COMMIT');return r}
     catch(e){db.exec('ROLLBACK');throw e}
   }
+  function charge(id,tokens,turn){
+    return atomic(()=>{
+      const old=stmt("SELECT total FROM meters JOIN sessions ON sessions.id=session_id WHERE session_id=? AND agent IN ('claude','gemini')").get(id)
+      if(!old||!Number.isSafeInteger(tokens)||tokens<=0)throw Error('Missing provider token usage. Check the account before retrying.')
+      event('direct:'+turn,'usage',null,id,null,tokens)
+      stmt('UPDATE meters SET total=total+? WHERE session_id=?').run(tokens,id)
+    })
+  }
   function sync(id,read=readUsage){
+    const session=stmt('SELECT agent FROM sessions WHERE id=?').get(id)
+    if(['claude','gemini'].includes(session?.agent)){
+      stmt('INSERT OR IGNORE INTO meters VALUES(?,NULL,0,0,0)').run(id)
+      return 0
+    }
     return atomic(()=>{
       const {thread,total}=read(id)
       if(!Number.isSafeInteger(total)||total<0) throw Error('Invalid usage')
@@ -71,7 +84,7 @@ export function ledger(db){
   }
   // Team turns share the social chat. Separate only by the recorded worktree.
   function history(pet,home){
-    const rows=stmt(`SELECT b.rowid AS seq,b.food,b.tokens,b.created_at AS time,s.model,
+    const rows=stmt(`SELECT b.rowid AS seq,b.food,b.tokens,b.created_at AS time,s.agent,s.model,
       CASE WHEN b.kind='feed' THEN 'fed' WHEN s.worktree=? THEN 'social' ELSE 'dev' END AS groupName
       FROM budget_events b LEFT JOIN sessions s ON b.session_id=s.id
       WHERE coalesce(b.pet_id,s.pet_id)=? ORDER BY b.rowid DESC`)
@@ -97,7 +110,7 @@ export function ledger(db){
     if(v.pending) throw Error('Usage sync pending. Message not sent.')
     if(v.hungry) throw Error('Feed me first! Message not sent. Minimum budget: '+minimum)
   }
-  return {sync,view,history,feed,pantry,check,
+  return {sync,charge,view,history,feed,pantry,check,
     grant:(n,key=randomUUID())=>event(key,'grant',null,null,null,n),
     counter:id=>stmt('SELECT total FROM meters WHERE session_id=?').get(id).total,
     pending:(id,before)=>stmt('UPDATE meters SET pending=1 WHERE session_id=? AND total=?').run(id,before)}

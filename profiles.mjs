@@ -1,3 +1,5 @@
+export const companies={codex:'OpenAI',claude:'Anthropic',gemini:'Google'}
+export const routeKey=pets=>JSON.stringify(pets.map(p=>[p.name,p.agent,p.model]))
 export const defaults={
   Mochi:['Captain','Cat','Peach'],
   Pip:['Developer','Seal','Sky'],
@@ -27,7 +29,7 @@ export function validate(name,input,others){
   if(!shapes.includes(shape)||typeof color!=='string'||!Object.hasOwn(colors,color))throw Error('Choose a shape and color.')
   if(['Ran',...Object.keys(defaults).filter(k=>k!==name),...others].some(n=>n.toLowerCase()===nickname.toLowerCase()))
     throw Error('That nickname is taken. Try another one.')
-  if(agent!=='codex'||typeof model!=='string'||!model)throw Error('Choose an available model.')
+  if(typeof agent!=='string'||!Object.hasOwn(companies,agent)||typeof model!=='string'||!model)throw Error('Choose an available model.')
   return {nickname,agentName,shape,color,agent,model}
 }
 export function profileStore(db){
@@ -38,8 +40,8 @@ export function profileStore(db){
     read:(name,id)=>find.get(id)||initial(name),
     save:(id,p)=>write.run(id,p.nickname,p.agentName,p.shape,p.color),
     roster(){
-      const rows=db.prepare('SELECT p.name,p.id,s.model FROM pets p JOIN sessions s ON s.pet_id=p.id AND s.ended_at IS NULL').all()
-      return Object.fromEntries(rows.filter(r=>Object.hasOwn(defaults,r.name)).map(r=>[r.name,{...this.read(r.name,r.id),model:r.model}]))
+      const rows=db.prepare('SELECT p.name,p.id,s.model,s.agent FROM pets p JOIN sessions s ON s.pet_id=p.id AND s.ended_at IS NULL').all()
+      return Object.fromEntries(rows.filter(r=>Object.hasOwn(defaults,r.name)).map(r=>[r.name,{...this.read(r.name,r.id),agent:r.agent,model:r.model}]))
     }
   }
 }

@@ -196,3 +196,12 @@ aside,form,.toast{z-index:2}
 .book[aria-busy=true] .page{pointer-events:none}
 .stage:has(.card.dev,.card.team) .captain .bubble{max-width:12.5cqw;left:7%;bottom:118%}
 .stage:has(.card.dev,.card.team) .captain .bubble:after{left:70%}
+
+.connection{padding-top:1.5cqw;line-height:1.32}
+.connection p{font-size:1.38cqw;color:#173464}
+.connection a{color:#0756ae}
+.connection .link{font-size:1.3cqw}
+.recipients{background:#fff9df;border:.13cqw solid #ecbb63;border-radius:.85cqw;padding:.55cqw .75cqw;margin:.6cqw 0;color:#1a396c;font-size:1.16cqw;line-height:1.35}
+.recipients small{display:block;margin-top:.35cqw;font-weight:500}
+.recipients b{color:#083477}
+@container (max-width:900px){.recipients{font-size:1.38cqw}}

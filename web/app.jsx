@@ -1,3 +1,4 @@
+import {companies,routeKey} from '../profiles.mjs'
 import {Book,Portrait} from './Book'
 import React,{useState as state,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -19,6 +20,13 @@ function Logo(){
 }
 const phases={planning:'Assigning tasks',parallel:'Working in parallel',review:'Peer review',summary:'Writing the summary',done:'Complete',failed:'Incomplete'}
 const label=(run,slot)=>run.roster?.[slot]?.nickname||slot
+const provider=p=>companies[p?.agent||'codex']
+function Recipients({pets,dev}){
+ return <div className="recipients">
+   {pets.map(p=><div key={p.name}><b>{p.nickname}</b> {provider(p)} · {p.model||'Choose a model'}</div>)}
+   <small>{dev?'Workers receive the goal and assigned files. The captain receives both diffs.':'These providers receive the goal, assignments and peer feedback across six turns.'} Provider limits and charges apply.</small>
+ </div>
+}
 function Step({s,run}){
  let output=s.output||''
  if(s.step==='plan'&&output){
@@ -32,6 +40,7 @@ function Step({s,run}){
    <summary>{label(run,s.actor)} · {s.title}<small>{({done:'✓ '+elapsed,running:'Running',pending:'Pending',failed:'Failed'})[s.state]}</small></summary>
    {s.issue&&<p>{s.issue}</p>}
    <p>{output.replaceAll('**','')}</p>
+   {run.roster?.[s.actor]&&<div>{provider(run.roster[s.actor])} · {run.roster[s.actor].model}</div>}
    <small>{s.native} {s.usage!=null?' · '+fmt(s.usage)+' tokens':''}</small>
  </details>
 }
@@ -51,7 +60,7 @@ function Board({data,act,compose,write,goal,changeGoal,pending,pick}){
  {drafting?<section className="mission">
   <b>Give {data.pets[0].nickname} a team goal</b>
   <textarea value={goal} onChange={e=>changeGoal(e.target.value)} placeholder="Try: Design a treehouse tour for new players. Compare two approaches and flag any risks." maxLength={800} aria-label="Team goal"/>
-  <small>The team shares drafts and feedback across six read-only Codex turns. Each pet needs at least 35k tokens.</small>
+  <Recipients pets={data.pets}/><small>Each pet needs at least 35k tokens.</small>
   {!data.orchestrator?<p>Run npm start in the Orca terminal.</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>Adopt {missing.name}</button>:
     !ready?<button disabled={!!pending} className="yellow" onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>:
     <button className="yellow" disabled={!!pending||!goal.trim()} onClick={()=>act('team',goal.trim())}>Start team run</button>}
@@ -104,7 +113,7 @@ function DevBoard({data,act,pending}){
    {['Pip','Momo'].map(who=><label key={who}>{data.pets.find(p=>p.name===who).nickname} can edit
      <input placeholder={who==='Pip'?'web/':'budget.test.mjs'} value={paths[who]} onChange={e=>setPaths({...paths,[who]:e.target.value})} maxLength={500}/>
    </label>)}
-   <small>Uses real Codex sessions. Workers edit separate Git worktrees. {data.pets[0].nickname} reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
+   <Recipients pets={data.pets} dev/><small>Workers edit separate Git worktrees. {data.pets[0].nickname} reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
    {!data.orchestrator?<p>Start the server in Orca.</p>:data.pets.some(p=>!p.active||p.pending)?<p>Adopt and sync all three pets first.</p>:
      ready?<button className="yellow" disabled={!!pending||!goal.trim()||!scope('Pip').paths.length||!scope('Momo').paths.length} onClick={submit}>Start coding</button>:
      <button className="yellow" disabled={!!pending} onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>}
@@ -136,7 +145,7 @@ function DevRun({run}){
    {steps.map((s,i)=><details className="step" key={s.actor+i}>
      <summary>{label(run,s.actor)} · {devTitle(s)} <small>{s.state==='done'?'✓':s.state} {s.commit&&<Revision value={s.commit}/>}</small></summary>
      <dl>
-       {run.roster?.[s.actor]&&<><dt>Model</dt><dd>{run.roster[s.actor].model}</dd></>}
+       {run.roster?.[s.actor]&&<><dt>Model</dt><dd>{provider(run.roster[s.actor])} · {run.roster[s.actor].model}</dd></>}
        <dt>Branch</dt><dd>{s.branch||'—'}</dd>
        <dt>Started</dt><dd>{runTime(s.started)}</dd>
        <dt>Ended</dt><dd>{runTime(s.ended)}</dd>
@@ -170,7 +179,7 @@ function TokenLog({pet,act,pending,open}){
       {!data.events.length&&<p>No snacks or usage yet.</p>}
       {data.events.map(e=><div key={e.seq}>
         <span>{e.food?(foodNames[e.food]||'Team refill'):e.groupName==='dev'?'Dev':'Chat + Team'}
-          <small>{runTime(e.time)}{e.model&&<><br/>{e.model}</>}</small></span>
+          <small>{runTime(e.time)}{e.model&&<><br/>{provider(e)} · {e.model}</>}</small></span>
         <b className={e.food?'credit':'debit'}>{e.food?'+':'−'}{fmt(e.tokens)}</b>
       </div>)}
       </div>
@@ -234,7 +243,7 @@ function App(){
    if(pending)return
    wait(action)
    try{
-     const next=await update({name,action,value,key:crypto.randomUUID()})
+     const next=await update({name,action,value,route:routeKey(data.pets),key:crypto.randomUUID()})
      const p=next.pets.find(x=>x.name===name)
      if(action==='develop')return true
      if(action==='team'){write(false);changeGoal('');open('team')}
@@ -296,11 +305,11 @@ function App(){
     {panel==='pet'&&<>
      <section className="profile"><div className="avatar"><Portrait pet={pet}/></div>
        <div className="info"><strong>{pet.agentName}</strong>
-       <div className="model">{pet.model||'OpenAI'} · {status}</div>
+       <div className="model">{provider(pet)}{pet.active?' · '+pet.model:''} · {status}</div>
        {pet.active?<><div>Hunger <b>{pet.hunger}%</b></div>
        <div className="meter"><div style={{width:pet.hunger+'%'}}/></div>
        <div>Bowl <b>{fmt(pet.remaining)} / 50k</b></div>
-       <div className="meter green"><div style={{width:Math.max(0,pet.remaining/500)+'%'}}/></div></>:<p>Adopting a pet starts a separate Orca session.</p>}</div>
+       <div className="meter green"><div style={{width:Math.max(0,pet.remaining/500)+'%'}}/></div></>:<p>Choose a company and model to start a new chat.</p>}</div>
      </section>
      {pet.active?<><div className="sub">Snacks <small>Click a snack or drag it to {pet.nickname}</small></div>
      <section className="foods">{Object.entries(data.foods).map(([k,n])=>
@@ -309,22 +318,22 @@ function App(){
      <div className="foot"><button title="Token history" onClick={()=>open('tokens')}>{fmt(pet.used)} used ›</button><button disabled={!!pending||!!teamed} onClick={()=>showBook(true)}>Customize</button><button onClick={()=>act('status')}>↻ Sync</button></div></>:
      <button className="yellow" disabled={!!pending} onClick={()=>showBook(true)}>Adopt {pet.nickname}</button>}
     </>}
-    {panel==='renew'&&<section><p>Start a new Codex chat with {pet.nickname}? You’ll keep your pet, budget and past messages. The new chat starts with no previous context.</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>Start new chat</button></section>}
+    {panel==='renew'&&<section><p>Start a new {provider(pet)} chat with {pet.nickname}? You’ll keep your pet, budget and past messages. The new chat starts with no previous context.</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>Start new chat</button></section>}
     {panel==='bag'&&<section><h3>{fmt(pet.available)} tokens available</h3>
       <p>Strawberry +5k · Rice ball +25k · Bento +50k</p><p>The bowl holds 50k tokens. Feed your pet before chatting if it has less than 16k left. Topping up only adds local tokens. It won’t buy or reset model credits.</p>
       <button disabled={!!pending} className="yellow" onClick={()=>act('grant')}>Add 50,000 tokens</button>
       <button className="link" onClick={()=>open('pet')}>Back to pet card</button></section>}
     {panel==='friends'&&<section>{data.pets.map(p=><button className="friend" key={p.name} onClick={()=>pick(p.name)}><Portrait pet={p}/><span>{p.nickname}<small>{p.agentName}</small></span><small>{p.active?fmt(p.remaining)+' tokens':'Adopt me'}</small></button>)}</section>}
     {panel==='quick'&&<section>{['What are we doing today?','Can you summarize our progress?','What do you need from me next?','Great work! Take a break.'].map(s=><button className="friend" key={s} onClick={()=>{edit({...draft,[name]:s});open('pet')}}>{s}</button>)}</section>}
-    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'Past chat · '}{m.author==='user'?'Ran':pet.nickname}</strong>{m.body}</p>)}
+    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'Past chat · '}{m.author==='user'?'Ran':pet.nickname+' · '+provider(m)}</strong>{m.body}</p>)}
       {!pet.messages?.length&&'No messages yet'}{pending==='talk'&&<p>{draft[name]}<br/>Waiting for a reply…</p>}{fault&&<p>{fault}</p>}<div ref={bottom}/></section>
       <div className="foot">{pet.active&&<button onClick={()=>open("renew")}>New chat</button>}<button onClick={()=>pet.active?act('status'):open('pet')}>{pet.active?'↻ Sync':'Adopt'}</button></div></>}
    </aside>}
    <button className="corner left toy" onClick={()=>toggle('friends')} title="Treehouse pals" aria-label="Treehouse pals">🐾</button>
    <form className="toy" onSubmit={e=>{e.preventDefault();if(!pet.active||pet.hungry){open('pet');return say(pet.active?'Feed me first, please!':'Adopt a pet first.')}if(draft[name]?.trim()&&!working)act('talk',draft[name])}}>
     <button type="button" className="smile" title="Quick messages" aria-label="Quick messages" onClick={()=>toggle('quick')}>☻</button>
-    <input maxLength={1800} aria-label="Chat" disabled={!!pending||teamed} placeholder={teamed?'The team is working…':working?'Working…':'Chat with '+pet.nickname+'…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
-    <button className="send" title="Send to Orca Codex" aria-label="Send to Orca Codex" disabled={!!pending||working||teamed}>➤</button>
+    <input maxLength={1800} aria-label="Chat" disabled={!!pending||teamed} placeholder={teamed?'The team is working…':working?'Working…':'Chat with '+pet.nickname+' · '+provider(pet)+'…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
+    <button className="send" title={'Send to '+provider(pet)} aria-label={'Send to '+provider(pet)} disabled={!!pending||working||teamed}>➤</button>
    </form>
    <button className="corner right toy" onClick={()=>toggle('bag')} title="My backpack" aria-label="My backpack">🎒</button>
    {(toast||offline)&&<div className="toast">{offline?'Lost connection to the local server. Reconnecting…':toast}</div>}

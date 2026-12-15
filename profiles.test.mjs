@@ -17,7 +17,7 @@ test('all fifteen combinations keep the same routing key',()=>{
    assert.equal(p.shape,shape)
    assert.match(assignment({Momo:p},'Momo'),/\["Momo","Tofu","Code Reviewer"\]/)
  }
- for(const invalid of [{agent:'claude'},{nickname:'mochi'},{nickname:' RAN '},{nickname:'coCo'},
+ for(const invalid of [{agent:'unlisted'},{nickname:'mochi'},{nickname:' RAN '},{nickname:'coCo'},
    {nickname:'name\nextra'},{agentName:''},{color:'__proto__'},{color:['Mint']},{shape:'Horse'}])
    assert.throws(()=>validate('Momo',{...tofu,...invalid},['Coco']))
 })
@@ -48,7 +48,7 @@ test('sprite state and palette preserve outlines, highlights and transparent pix
 test('adoption, customization, chat rotation and a failed launch keep the right budget and history',t=>{
  const dir=mkdtempSync(join(tmpdir(),'tg-profile-'))
  t.after(()=>rmSync(dir,{recursive:true,force:true}))
- for(const f of ['schema.sql','pet.mjs','orca.mjs','models.mjs','profiles.mjs','budget.mjs'])
+ for(const f of ['schema.sql','providers.mjs','router.mjs','pet.mjs','orca.mjs','models.mjs','profiles.mjs','budget.mjs'])
    copyFileSync(new URL(f,import.meta.url),join(dir,f))
  const binary=join(dir,'mock.mjs')
  writeFileSync(binary,`#!/usr/bin/env node
@@ -56,9 +56,10 @@ test('adoption, customization, chat rotation and a failed launch keep the right 
  const id=args[0]?.split(':')[1]
  const model=args[args.indexOf('--model')+1]
  const result=verb==='models'?{agent:'codex',models:['one','two','bad'].map(id=>({id}))}
+   :verb==='status'?{loggedIn:true,apiProvider:'firstParty'}
    :verb==='launch'?{outcome:{kind:'structured',sessionId:model}}
    :{orcaSessionId:id,kind:'chat',agent:'codex',entries:[]}
- console.log(JSON.stringify({ok:model!=='bad',result,error:{message:'launch failed'}}))`,{mode:0o700})
+ console.log(JSON.stringify(cmd==='auth'?result:{ok:model!=='bad',result,error:{message:'launch failed'}}))`,{mode:0o700})
  writeFileSync(join(dir,'check.mjs'),`
  import {db,runPet,room,profiles} from './pet.mjs'
  import {DatabaseSync} from 'node:sqlite'
@@ -93,6 +94,27 @@ test('adoption, customization, chat rotation and a failed launch keep the right 
  assert.equal(pet.nickname,'Bean')
  assert.equal(pet.color,'Mint')
  assert.equal(db.prepare('SELECT count(*) n FROM sessions WHERE ended_at IS NULL').get().n,1)
+ await runPet('customize','Momo',{...update,previous:'two',previousAgent:'codex',model:'haiku',agent:'claude',newChat:true})
+ const claude=room(['Momo'])[0]
+ assert.equal(claude.agent,'claude')
+ assert.equal(claude.remaining,25000)
+ assert.equal(claude.messages[0].agent,'codex')
+ assert.equal(claude.messages[0].archived,1)
+ globalThis.fetch=async()=>Response.json({models:[{name:'models/gemini-example',supportedGenerationMethods:['generateContent']}]})
+ const {connectGoogle}=await import('./providers.mjs')
+ await connectGoogle('temporary-mock-key')
+ await runPet('customize','Momo',{...update,previous:'haiku',previousAgent:'claude',model:'gemini-example',agent:'gemini',newChat:true})
+ globalThis.fetch=async(url,options)=>{
+   assert.equal(JSON.parse(options.body).contents.length,1)
+   return Response.json({usageMetadata:{totalTokenCount:25},candidates:[{finishReason:'STOP',content:{parts:[{text:'Test reply'}]}}]})
+ }
+ assert.equal(await runPet('talk','Momo','Test request'),'Test reply')
+ const google=room(['Momo'])[0]
+ assert.equal(google.agent,'gemini')
+ assert.equal(google.remaining,24975)
+ assert.equal(google.messages.at(-1).agent,'gemini')
+ assert.equal(google.messages.at(-2).body,'Test request')
+ assert.equal(profiles.roster().Momo.agent,'gemini')
  db.close()`)
- execFileSync(process.execPath,['check.mjs'],{cwd:dir,env:{...process.env,HOME:dir,ORCA_BIN:binary},timeout:15000})
+ execFileSync(process.execPath,['check.mjs'],{cwd:dir,env:{...process.env,HOME:dir,ORCA_BIN:binary,CLAUDE_BIN:binary},timeout:15000})
 })

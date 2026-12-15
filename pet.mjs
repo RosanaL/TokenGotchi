@@ -8,11 +8,11 @@ import {mkdirSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {createAdapter,orca} from './orca.mjs'
+import {router} from './router.mjs'
+import {orca} from './orca.mjs'
 
 const dir=fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
 
-const api=createAdapter()
 const root=join(dir,'.tokengotchi')
 const translations=(()=>{try{return JSON.parse(readFileSync(join(root,'english.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return {}}})()
 export function displayText(value){
@@ -29,23 +29,26 @@ if (!stmt('PRAGMA user_version').get().user_version) {
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS pet_unique_name ON pets(name COLLATE NOCASE)")
 stmt("INSERT OR IGNORE INTO workspace VALUES (1,'local',?,'TokenGotchi')").run('path:'+dir)
 export const profiles=profileStore(db)
+export const api=router(db)
 function transaction(fn){
   db.exec('BEGIN IMMEDIATE')
   try {fn(); db.exec('COMMIT')} catch(e){ db.exec('ROLLBACK'); throw e }
 }
 async function hatch(name,model,profile){
+  const agent=profile?.agent||'codex'
   const id=randomUUID()
-  stmt("INSERT INTO pets(id,name,species,role,default_agent,default_model,created_at) VALUES(?,?,?,'developer','codex',?,?)")
-    .run(id,name,name==='Pip'?'seal':name==='Momo'?'rabbit':'cat',model,Date.now())
+  stmt("INSERT INTO pets(id,name,species,role,default_agent,default_model,created_at) VALUES(?,?,?,'developer',?,?,?)")
+    .run(id,name,name==='Pip'?'seal':name==='Momo'?'rabbit':'cat',agent,model,Date.now())
   let sid
   try {
     if(profile)profiles.save(id,profile)
-    sid=await api.launch(model,dir)
+    sid=await api.launch(model,dir,agent)
   }
   catch(e){stmt('DELETE FROM pets WHERE id=?').run(id); throw e}
-  console.log('Orca session:',sid)
-  stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,'codex',?,?)")
-    .run(sid,id,sid,dir,model,Date.now())
+  console.log(agent,'session:',sid)
+  stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,?,?,?)")
+    .run(sid,id,agent==='codex'?sid:null,dir,agent,model,Date.now())
+  if(agent!=='codex')return
   try {await orca('chat','rename','--session',sid,'--name',(profile?.nickname||name)+' · TokenGotchi')}
   catch(e){console.warn('Rename skipped:',e.message)}
 }
@@ -71,11 +74,11 @@ export async function runPet(action,name,...args){
     if(current&&launch)action='renew'
   }
   if(action==='hatch') await hatch(name,changes?.model||args[0]||'gpt-6.3-astra',changes)
-  const pet=stmt('SELECT p.id AS petId,p.name,p.role,s.model,s.id FROM pets p JOIN sessions s ON s.pet_id=p.id WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1').get(name)
+  const pet=stmt('SELECT p.id AS petId,p.name,p.role,s.agent,s.model,s.id FROM pets p JOIN sessions s ON s.pet_id=p.id WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1').get(name)
   if(!pet) throw Error('Pet not found: '+name)
   const {id}=pet
   const profile=changes||profiles.read(name,pet.petId)
-  if(changes&&action!=='hatch'&&pet.model!==args[0].previous)throw Error('Session changed. Reopen this card.')
+  if(changes&&action!=='hatch'&&(pet.model!==args[0].previous||pet.agent!==(args[0].previousAgent||'codex')))throw Error('Session changed. Reopen this card.')
   if(action==='customize'){
     profiles.save(pet.petId,profile)
     return
@@ -91,19 +94,20 @@ export async function runPet(action,name,...args){
     budget.sync(id)
     if(budget.view(pet.petId).pending)throw Error('Sync pending usage first.')
     const model=changes?.model||pet.model
-    const sid=await api.launch(model,dir)
+    const agent=changes?.agent||pet.agent
+    const sid=await api.launch(model,dir,agent)
     transaction(()=>{
       if(!stmt('UPDATE sessions SET ended_at=? WHERE id=? AND ended_at IS NULL').run(Date.now(),id).changes)
         throw Error('Session changed')
-      stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,'codex',?,?)")
-        .run(sid,pet.petId,sid,dir,model,Date.now())
+      stmt("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at) VALUES(?,?,?,?,?,?,?)")
+        .run(sid,pet.petId,agent==='codex'?sid:null,dir,agent,model,Date.now())
       if(changes){
         profiles.save(pet.petId,changes)
-        stmt('UPDATE pets SET default_model=? WHERE id=?').run(model,pet.petId)
+        stmt('UPDATE pets SET default_agent=?,default_model=? WHERE id=?').run(agent,model,pet.petId)
       }
       stmt('INSERT INTO meters VALUES(?,NULL,0,0,0)').run(sid)
     })
-    await orca('chat','rename','--session',sid,'--name',profile.nickname+' · Treehouse').catch(()=>{})
+    if(agent==='codex')await orca('chat','rename','--session',sid,'--name',profile.nickname+' · Treehouse').catch(()=>{})
     return
   }
   const display=()=>{
@@ -150,8 +154,8 @@ export async function runPet(action,name,...args){
       budget.check(pet.petId)
       const before=budget.counter(id)
       try {
-        const reply=await api.talk(id,'You are '+profile.nickname+', the TokenGotchi '+profile.shape+' ('+profile.agentName+') developer. Reply in English.\nUser: '+text,s=>{observe(s);monitor?.(s.state)},monitor?240000:120000)
-        budget.pending(id,before)
+        const reply=await api.talk(id,'You are '+profile.nickname+', the TokenGotchi '+profile.shape+' ('+profile.agentName+') developer. Reply in English.\nUser: '+text,s=>{observe(s);monitor?.(s.state)},monitor?240000:120000,{history:!monitor})
+        if(pet.agent==='codex')budget.pending(id,before)
         if(isCli) console.log(reply)
         return reply
       } finally {
@@ -183,13 +187,13 @@ export function tokenHistory(name){
 export function room(names){
   const budget=ledger(db)
   return names.map(name=>{
-    const pet=stmt(`SELECT p.id AS petId,s.id,s.model,t.state,t.attention_reason AS reason
+    const pet=stmt(`SELECT p.id AS petId,s.id,s.agent,s.model,t.state,t.attention_reason AS reason
       FROM pets p JOIN sessions s ON s.pet_id=p.id LEFT JOIN session_status t ON t.session_id=s.id
       WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1`).get(name)
     if(!pet)return {name,...initial(name),agent:'codex',available:budget.pantry()}
-    const messages=stmt("SELECT author,body,session_id<>? AS archived FROM messages JOIN sessions ON session_id=sessions.id WHERE pet_id=? AND author IN ('user','assistant') ORDER BY started_at,messages.rowid").all(pet.id,pet.petId)
+    const messages=stmt("SELECT author,body,agent,model,session_id<>? AS archived FROM messages JOIN sessions ON session_id=sessions.id WHERE pet_id=? AND author IN ('user','assistant') ORDER BY started_at,messages.rowid").all(pet.id,pet.petId)
     for(const m of messages) m.body=displayText(m.body).replace(/^You are [^\n]+ developer\. Reply in English\.\nUser: /,'')
-    return {name,...profiles.read(name,pet.petId),agent:'codex',active:true,model:pet.model,state:pet.state,reason:pet.reason,messages,
+    return {name,...profiles.read(name,pet.petId),agent:pet.agent,active:true,model:pet.model,state:pet.state,reason:pet.reason,messages,
       ...budget.view(pet.petId),capacity,minimum}
   })
 }

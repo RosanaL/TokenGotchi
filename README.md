@@ -1,12 +1,26 @@
 # TokenGotchi · Treehouse
 
-Use Node.js 24 on macOS with Orca running and signed into Codex. From this Git workspace, run `npm ci` once, then `npm start` in a dedicated Orca terminal. Visit http://127.0.0.1:4317 in Orca. Stop with Ctrl+C. Keep the port local on a trusted machine. The site reads pet chats and can run real Codex tasks with Orca permissions. Never send secrets. Use `npm test` for offline tests.
+Use Node.js 24 on macOS with Orca running and signed into Codex. From this Git workspace, run `npm ci` once, then `npm start` in a dedicated Orca terminal. Visit http://127.0.0.1:4317 in Orca. Stop with Ctrl+C. Keep the port local on a trusted machine. The site reads pet chats and can run real tasks with connected providers. Never send secrets. Use `npm test` for offline tests.
+
+## Phase 10 · Mixed-provider teams
+
+Keep Orca running for Codex, Team and Dev. The Orca window can stay minimized. Use the local URL in a browser. For standalone Anthropic or Google chat you can also run the same server in a system terminal while Orca is closed. Only run one server.
+
+Choose a pet, select **Customize**, and choose the company and model. **Save & start new chat** changes the provider for future turns and development jobs. The existing session remains in history. Earlier conversations are excluded from the new session. All three slots can use any connected provider.
+
+- **OpenAI** uses structured Orca Codex chats, the local model catalog and Codex counters.
+- **Anthropic** uses signed-in Claude Code. If needed, run `claude auth login` in a terminal and reopen the book. Sonnet, Opus and Haiku are [model aliases](https://code.claude.com/docs/en/model-config). Account access and underlying versions can vary. Each [CLI request](https://code.claude.com/docs/en/headless) runs in an empty temporary directory with tools disabled and returns usage including cache writes and reads.
+- **Google** uses the [Gemini API](https://ai.google.dev/api/generate-content). Select Google and paste a [Google AI Studio key](https://aistudio.google.com/apikey) into the password field. Connect validates the key against the [model list](https://ai.google.dev/api/models) and shares it between Google pets in this server process. Restart to clear the in-memory key. Alternatively supply GEMINI_API_KEY or GOOGLE_API_KEY when starting the server. Never put keys in chat or commits. The catalog filters for text generation. Actual availability depends on the account and quota.
+
+Direct chats include up to 12 earlier messages from that session. Claude and Gemini turns use local session IDs and appear in the treehouse. Orca tracks the overall run and tasks. Team exchanges goals, assignments, replies and feedback between providers. Dev sends scoped text to the workers and diffs to the captain. Review the named providers before starting. Codex retains its normal workspace access. Do not use confidential material with providers you do not trust.
+
+For Claude and Gemini development workers, specify tracked text files, a small tracked folder, or explicit new filenames. Up to 60 tracked text files and 120,000 bytes per worker. The controller applies unique text replacements and checks paths before committing. Direct reviewers receive complete text diffs up to 120,000 characters. Unsupported diffs halt review. Provider failure stops the run with no automatic rerouting. Interrupted or failed requests may still incur charges that cannot be measured without a usage response.
 
 ## Phase 7 · Adoption and customization
 
 Choose an empty slot and select **Adopt**, or open an existing pet and select **Customize**. Pick one of three pixel shapes, five colors, a nickname and an agent name such as Tester or Code Reviewer. The nickname identifies the pet on screen. The agent name is a label included in prompts. Neither changes repository permissions. The three slots keep their original IDs and worktrees.
 
-Orca supplies the OpenAI model list on demand. Only Codex has a connected usage meter. Other companies remain disabled. An appearance edit keeps the current chat. **Save & start new chat** switches the model and archives the old conversation. Feed balances and usage carry over. Changes are local to this workspace.
+Orca supplies the OpenAI model list on demand. An appearance edit keeps the current chat. **Save & start new chat** switches the model and archives the old conversation. Feed balances and usage carry over. Changes are local to this workspace.
 
 ## Phase 8 · Team identity and room lighting
 
@@ -53,7 +67,7 @@ node pet.mjs history Mochi
 
 Grant and feed accept an optional unique event ID. Replays are rejected. Berry adds 5,000, onigiri 25,000 and bento 50,000. Reject deposits over the 50,000 bowl capacity. Hunger is 100 × (1 − balance / 50,000), rounded and clamped to 0–100. New turns require 16,000, a provisional threshold based on a short chat. Work can overrun and leave debt. Direct Orca messages bypass this gate. Local food and grants cannot buy tokens, change provider limits or expand context.
 
-Usage comes from read-only Orca agent-session-domain.db mappings and Codex state_5.sqlite threads.tokens_used deltas including cached inputs. These counts measure usage, not price. The first sync establishes a baseline for older chats. New chats start at zero. The meters table initializes automatically. Stats, status, feed and talk sync on demand. If a counter lags, check stats again. Check missing data, changed threads or decreasing counts before sending. Private formats were verified on Orca 1.4.309 and can change.
+Codex usage comes from read-only Orca agent-session-domain.db mappings and Codex state_5.sqlite threads.tokens_used deltas including cached inputs. These counts measure usage, not price. The first sync establishes a baseline for older chats. New chats start at zero. The meters table initializes automatically. Stats, status, feed and talk sync on demand. If a counter lags, check stats again. Check missing data, changed threads or decreasing counts before sending. Private formats were verified on Orca 1.4.309 and can change.
 
 Talk follows a real request. Status checks once. Idle means empty, working means active, blocked or waiting needs Orca, done indicates a reply, error means failure and unknown means insufficient data. Verify code separately. Timeouts never automatically resend. Arguments can appear in process listings.
 
