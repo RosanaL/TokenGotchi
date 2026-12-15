@@ -1,2 +1,8 @@
 .tokengotchi/
 node_modules/
+dist/
+*.app/
+.DS_Store
+.env
+.env.*
+*.sqlite*

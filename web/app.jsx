@@ -61,7 +61,7 @@ function Board({data,act,compose,write,goal,changeGoal,pending,pick}){
   <b>Give {data.pets[0].nickname} a team goal</b>
   <textarea value={goal} onChange={e=>changeGoal(e.target.value)} placeholder="Try: Design a treehouse tour for new players. Compare two approaches and flag any risks." maxLength={800} aria-label="Team goal"/>
   <Recipients pets={data.pets}/><small>Each pet needs at least 35k tokens.</small>
-  {!data.orchestrator?<p>Run npm start in the Orca terminal.</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>Adopt {missing.name}</button>:
+  {!data.orchestrator?<p>{data.desktop?'Install Orca in Applications for Team.':'Run npm start in the Orca terminal.'}</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>Adopt {missing.name}</button>:
     !ready?<button disabled={!!pending} className="yellow" onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>:
     <button className="yellow" disabled={!!pending||!goal.trim()} onClick={()=>act('team',goal.trim())}>Start team run</button>}
   {!ready&&!missing&&<small>Your backpack will top up each pet’s balance to at least 40k tokens. We’ll add {fmt(Math.max(0,cost-data.pets[0].available))} local tokens to cover the shortfall.</small>}
@@ -114,7 +114,7 @@ function DevBoard({data,act,pending}){
      <input placeholder={who==='Pip'?'web/':'budget.test.mjs'} value={paths[who]} onChange={e=>setPaths({...paths,[who]:e.target.value})} maxLength={500}/>
    </label>)}
    <Recipients pets={data.pets} dev/><small>Workers edit separate Git worktrees. {data.pets[0].nickname} reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
-   {!data.orchestrator?<p>Start the server in Orca.</p>:data.pets.some(p=>!p.active||p.pending)?<p>Adopt and sync all three pets first.</p>:
+   {!data.orchestrator?<p>{data.desktop?'Install Orca in Applications for Dev.':'Start the server in Orca.'}</p>:data.pets.some(p=>!p.active||p.pending)?<p>Adopt and sync all three pets first.</p>:
      ready?<button className="yellow" disabled={!!pending||!goal.trim()||!scope('Pip').paths.length||!scope('Momo').paths.length} onClick={submit}>Start coding</button>:
      <button className="yellow" disabled={!!pending} onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>}
    {!ready&&<small>Local budget only. No purchase.</small>}

@@ -7,7 +7,7 @@ const run = promisify(execFile)
 const mac = '/Applications/Orca.app/Contents/Resources/bin/orca'
 const binary = process.env.ORCA_BIN || (existsSync(mac) ? mac : 'orca')
 
-export async function orca(...args) {
+async function rpc(...args) {
   let output
   try {
     output = (await run(binary, [...args,'--environment','local','--json'],
@@ -20,6 +20,49 @@ export async function orca(...args) {
   const envelope = JSON.parse(output)
   if (!envelope.ok) throw Error(envelope.error?.message || 'Orca RPC failed')
   return envelope.result
+}
+
+export const desktopWorkspace=process.env.TG_DESKTOP_WORKSPACE
+export const canCoordinate=!!(process.env.ORCA_TERMINAL_HANDLE||(desktopWorkspace&&existsSync(binary)))
+let readyUntil=0,starting,handle
+export async function ensureOrca(){
+  if(!desktopWorkspace||Date.now()<readyUntil)return
+  if(!starting)starting=(async()=>{
+    if(!existsSync(binary))throw Error('Install Orca in Applications for Codex, Team and Dev.')
+    const ready=async()=>{try{return (await rpc('status')).runtime?.reachable}catch{return false}}
+    if(!await ready()){
+      await run('/usr/bin/open',['-gj','-a','Orca'],{timeout:10000})
+      const until=Date.now()+30000
+      while(!await ready()){
+        if(Date.now()>until)throw Error('Orca is still starting. Check your workspace and try again.')
+        await sleep(500)
+      }
+    }
+    readyUntil=Date.now()+5000
+  })().finally(()=>{starting=null})
+  return starting
+}
+
+// Only a dedicated coordinator may own a new Run. Never send it a shell command.
+export async function coordinator(call,workspace){
+  const title='TokenGotchi Coordinator'
+  const selector='path:'+workspace
+  const list=async()=> (await call('terminal','list','--worktree',selector)).terminals.find(t=>
+    t.worktreePath===workspace&&t.title===title&&!t.orphaned&&t.connected&&t.handle)
+  const current=await list()
+  if(current)return current.handle
+  const created=await call('terminal','create','--worktree',selector,'--title',title)
+  const id=created.terminal?.handle||created.terminalHandle||created.handle||(await list())?.handle
+  if(!id)throw Error('Orca did not return a coordinator. Check the workspace in Orca.')
+  return id
+}
+export async function orca(...args){
+  await ensureOrca()
+  if(desktopWorkspace&&args[0]==='orchestration'){
+    if(!handle||args[1]==='run-create')handle=await coordinator(rpc,desktopWorkspace)
+    args.push('--from',handle)
+  }
+  return rpc(...args)
 }
 
 export function snapshot(history, place) {
@@ -51,7 +94,7 @@ export function createAdapter(call=orca) {
   }
   async function launch(model,dir) {
     const {outcome}=await call('agent','launch','--agent','codex','--surface','chat',
-      '--worktree','path:'+dir,'--model',model,'--focus')
+      '--worktree','path:'+dir,'--model',model,...(desktopWorkspace?[]:['--focus']))
     if (outcome.kind!=='structured' || !outcome.sessionId) throw Error('Expected structured Orca chat')
     return outcome.sessionId
   }

@@ -9,9 +9,9 @@ import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {router} from './router.mjs'
-import {orca} from './orca.mjs'
+import {orca,desktopWorkspace} from './orca.mjs'
 
-const dir=fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
+const dir=desktopWorkspace||fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
 
 const root=join(dir,'.tokengotchi')
 const translations=(()=>{try{return JSON.parse(readFileSync(join(root,'english.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return {}}})()
@@ -24,7 +24,7 @@ export const db=new DatabaseSync(join(root,'pets.sqlite'))
 db.exec('PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA busy_timeout=5000')
 const stmt=sql=>db.prepare(sql)
 if (!stmt('PRAGMA user_version').get().user_version) {
-  db.exec(readFileSync(join(dir,'schema.sql'),'utf8'))
+  db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
 }
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS pet_unique_name ON pets(name COLLATE NOCASE)")
 stmt("INSERT OR IGNORE INTO workspace VALUES (1,'local',?,'TokenGotchi')").run('path:'+dir)

@@ -9,12 +9,12 @@ import {homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
-import {orca} from './orca.mjs'
+import {orca,canCoordinate,desktopWorkspace} from './orca.mjs'
 import {parsePlan} from './workflow.mjs'
 import {db,profiles,api} from './pet.mjs'
 import {ledger} from './budget.mjs'
 
-const root=fileURLToPath(new URL('.',import.meta.url))
+const root=desktopWorkspace||fileURLToPath(new URL('.',import.meta.url))
 const file=join(root,'.tokengotchi/development.json')
 const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trimEnd()
 const head=cwd=>git(cwd,'rev-parse','HEAD')
@@ -42,7 +42,7 @@ const native=(cmd,...args)=>orca('orchestration',cmd,...args)
 const budget=ledger(db)
 export function startDevelopment(brief,key=randomUUID()){
  validateBrief(brief)
- if(!process.env.ORCA_TERMINAL_HANDLE)throw Error('Run this inside an Orca terminal')
+ if(!canCoordinate)throw Error('Install Orca or run in an Orca terminal.')
  if(currentTeam()?.finished===null)throw Error('Team run in progress.')
  if(!/^[a-f0-9-]{36}$/.test(key))throw Error('Missing action ID')
  if(existsSync(file+'.'+key))throw Error('Request already recorded')

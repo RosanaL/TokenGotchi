@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {runPet,db,displayText,profiles} from './pet.mjs'
 import {ledger} from './budget.mjs'
-import {orca} from './orca.mjs'
+import {orca,canCoordinate} from './orca.mjs'
 
 const names=['Mochi','Pip','Momo']
 const sql=s=>db.prepare(s)
@@ -50,7 +50,7 @@ function fail(id,issue){
 const native=(verb,...args)=>orca('orchestration',verb,...args)
 export function startTeam(goal,key=randomUUID(),adopt=null){
   if(typeof goal!=='string'||!goal.trim()||goal.length>800)throw Error('Enter a goal of 1–800 characters.')
-  if(!process.env.ORCA_TERMINAL_HANDLE)throw Error('Run npm start inside Orca.')
+  if(!canCoordinate)throw Error('Install Orca or run in an Orca terminal.')
   if(currentTeam()?.finished===null)throw Error('Team already working')
   if(sql('SELECT 1 FROM team_runs WHERE request_id=?').get(key))throw Error('Request already recorded')
   const budget=ledger(db)

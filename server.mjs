@@ -7,7 +7,8 @@ import {development,startDevelopment} from './development.mjs'
 import {createServer} from 'node:http'
 import {readFileSync, readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {build} from 'esbuild'
+import {join} from 'node:path'
+import {desktopWorkspace,canCoordinate,ensureOrca} from './orca.mjs'
 import {runPet,room,tokenHistory} from './pet.mjs'
 import {startTeam,currentTeam,prepareTeam} from './team.mjs'
 import {foods} from './budget.mjs'
@@ -15,23 +16,25 @@ import {foods} from './budget.mjs'
 // Provider configuration has already been read. Keep Google keys out of subprocesses.
 delete process.env.GEMINI_API_KEY
 delete process.env.GOOGLE_API_KEY
-process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const assets=fileURLToPath(new URL('.',import.meta.url))
+process.chdir(desktopWorkspace||assets)
+delete process.env.TG_DESKTOP_WORKSPACE
 const host='127.0.0.1:4317'
 const origin='http://'+host
-const js=(await build({entryPoints:['web/app.jsx'],bundle:true,write:false,minify:true,
+const js=desktopWorkspace?readFileSync(join(assets,'web/app.js')):(await (await import('esbuild')).build({entryPoints:['web/app.jsx'],bundle:true,write:false,minify:true,
   define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].contents
 const files=new Map([['/','text/html'],['/style.css','text/css'],['/app.js','application/javascript']])
-for(const file of readdirSync('web/art')) if(/^[\w-]+\.png$/.test(file)) files.set('/art/'+file,'image/png')
-for(const file of readdirSync('web/art/pets')) if(/^[\w-]+\.png$/.test(file)) files.set('/art/pets/'+file,'image/png')
+for(const file of readdirSync(join(assets,'web/art'))) if(/^[\w-]+\.png$/.test(file)) files.set('/art/'+file,'image/png')
+for(const file of readdirSync(join(assets,'web/art/pets'))) if(/^[\w-]+\.png$/.test(file)) files.set('/art/pets/'+file,'image/png')
 const busy=new Map()
 const lastErrors=new Map()
 const names=['Mochi','Pip','Momo']
-const view=()=>({dev:development(),team:currentTeam(),orchestrator:!!process.env.ORCA_TERMINAL_HANDLE,pets:room(names),busy:Object.fromEntries(busy),errors:Object.fromEntries(lastErrors),foods:Object.fromEntries(foods)})
+const view=()=>({dev:development(),team:currentTeam(),desktop:!!desktopWorkspace,orchestrator:canCoordinate,pets:room(names),busy:Object.fromEntries(busy),errors:Object.fromEntries(lastErrors),foods:Object.fromEntries(foods)})
 const response=(res,data,status=200)=>{
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
   res.end(JSON.stringify(data))
 }
-createServer(async(req,res)=>{
+const server=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   const url=req.url
@@ -39,7 +42,7 @@ createServer(async(req,res)=>{
     req.headers['sec-fetch-site']==='cross-site') return response(res,{},403)
   try {
     if(req.method==='GET' && files.has(url)){
-      const contents=url==='/app.js'?js:readFileSync(url==='/'?'web/index.html':'web'+url)
+      const contents=url==='/app.js'?js:readFileSync(join(assets,url==='/'?'web/index.html':'web'+url))
       res.writeHead(200,{'Content-Type':files.get(url)+'; charset=utf-8'})
       return res.end(contents)
     }
@@ -65,7 +68,7 @@ createServer(async(req,res)=>{
     if(action==='team'||action==='develop'){
       if(busy.size||currentTeam()?.finished===null)throw Error('Wait for current actions to finish.')
       busy.set('preflight',action)
-      try{await readyForRun(profiles.roster())}
+      try{await readyForRun(profiles.roster());await ensureOrca()}
       finally{busy.delete('preflight')}
     }
     if(busy.has('preflight'))throw Error('Checking the team.')
@@ -100,4 +103,26 @@ createServer(async(req,res)=>{
     } finally {busy.delete(name)}
     response(res,view())
   } catch(e){response(res,{error:e.message},400)}
-}).listen(4317,'127.0.0.1',()=>console.log('TokenGotchi · '+origin))
+})
+server.on('error',e=>{
+  if(desktopWorkspace)console.log(e.code==='EADDRINUSE'?'TG_PORT_BUSY':'TG_FAILED')
+  else console.error(e.message)
+  process.exitCode=1
+  process.stdin.pause()
+})
+server.listen(4317,'127.0.0.1',()=>{
+  console.log(desktopWorkspace?'TG_READY':'TokenGotchi · '+origin)
+  if(!desktopWorkspace)return
+  const stop=()=>{
+    if(busy.size||currentTeam()?.finished===null||development()?.active){
+      console.log('TG_BUSY')
+      return false
+    }
+    process.stdin.pause()
+    server.close(()=>process.exit(0))
+    return true
+  }
+  process.stdin.setEncoding('utf8')
+  process.stdin.on('data',cmd=>{if(cmd.trim()==='quit')stop()})
+  process.stdin.on('end',()=>{if(!stop())setInterval(stop,2000).unref()})
+})

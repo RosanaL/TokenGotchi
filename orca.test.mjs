@@ -38,3 +38,28 @@ test('refuse non-chat fallback and mismatched history',async()=>{
   await assert.rejects(api.launch('test','.'),/structured/)
   await assert.rejects(api.read('s'),/Unexpected/)
 })
+
+test('desktop coordination ignores other terminals and never sends shell input',async()=>{
+  const {coordinator}=await import('./orca.mjs')
+  const ws='/example/Tree House'
+  const title='TokenGotchi Coordinator'
+  const existing={worktreePath:ws,title,connected:true,handle:'owned'}
+  const entries=[{...existing,worktreePath:'/other'},{...existing,title:'My terminal'},{...existing,orphaned:true}]
+  const calls=[]
+  const rpc=async(...args)=>{
+    calls.push(args)
+    if(args[1]==='list')return {terminals:entries}
+    if(args[1]==='create')return {terminal:{handle:'new'}}
+    throw Error('Unexpected command')
+  }
+  assert.equal(await coordinator(rpc,ws),'new')
+  assert.deepEqual(calls[1],['terminal','create','--worktree','path:'+ws,'--title',title])
+  entries.push(existing)
+  assert.equal(await coordinator(rpc,ws),'owned')
+  assert.equal(calls.length,3)
+})
+
+test('desktop coordinator refuses to guess a caller after an unconfirmed create',async()=>{
+  const {coordinator}=await import('./orca.mjs')
+  await assert.rejects(coordinator(async()=>({terminals:[]}),'/example'),/coordinator/)
+})
