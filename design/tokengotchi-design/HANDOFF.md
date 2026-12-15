@@ -40,7 +40,7 @@ TokenGotchi = 电子宠物 × 千禧年网页小镇 × 多 Agent 管理。每个
 | `components/RoomScene.html` | **主画面目标效果图**（1585×992）：现有插画树屋 + 像素宠物 |
 | `components/<Name>.html` + `.md` | 其他组件：GameWindow、EggDevice、PixelButton、StatMeter、SpeechBubble、ItemSlot、RewardPop、PetCard |
 | `assets/` | 设计源文件（SVG / PNG）：Scenes、Characters、Props、Food、Icons、Pets(LCD) |
-| `export/pets-pixel/` | **这次要用的**：像素宠物 1× PNG（Mochi 七帧 23×22、Pip 24×19、Momo 22×22），代码里整数倍放大 |
+| `export/pets-pixel/` | **这次要用的**：像素宠物 1× PNG（Mochi 七帧 18×20、Pip 18×18、Momo 16×20），代码里整数倍放大 |
 | `export/` 其他目录 | v2 全像素方案的导出，**现在不用**，路径和尺寸按 ART-HANDOFF：`home/back.png` 2880×1800、`home/bowl-*.png`、`pets/mochi/{idle,hungry,eat,work,wait,happy,sleep,portrait}.png` 512×512 脚底 (256,448)、`pets/pip|momo/idle.png`、`player/ran-idle.png` 512×768 脚底 (256,704)、`food/{berry,onigiri,bento}.png` 256×256 |
 | `index.html` | 所有组件一页预览 |
 
@@ -51,7 +51,7 @@ TokenGotchi = 电子宠物 × 千禧年网页小镇 × 多 Agent 管理。每个
 1. 把 `design/tokengotchi-design/export/pets-pixel/*.png` 复制到 `web/art/pets/`。
 2. `web/art.js`：
    - `custom` 填上 `Mochi:'/art/pets/mochi-idle.png'`、`eat:'/art/pets/mochi-eat.png'`、`work:'/art/pets/mochi-work.png'`、`Pip:'/art/pets/pip.png'`、`Momo:'/art/pets/momo.png'`。其余 Mochi 帧（hungry / wait / happy / sleep）也注册进去，现有状态里能对上的就用上（预算低 → hungry，等批准 → wait，回答完成 → happy），对不上的先不接。
-   - `positions` 的宽度改成整数倍：`Mochi:[695,760,207]`（×9）、`Pip:[204,754,240]`（×10）、`Momo:[952,465,154]`（×7）。现有缩放公式 `w/max(width,height*.71)` 对这些尺寸正好得到整数。
+   - `positions` 的宽度改成整数倍：`Mochi:[695,760,180]`（×10）、`Pip:[204,754,198]`（×11）、`Momo:[952,465,128]`（×8）。现有缩放公式 `w/max(width,height*.71)` 对这些尺寸正好得到整数。
 3. `web/game.js`：
    - 加载后对这些像素贴图设最近邻采样：`this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST)`；宠物的坐标取整，避免半像素模糊。
    - 宠物的浮动从 sine 平滑 tween 改成两帧跳：每 500ms 在 `y=0` 和 `y=-倍数`（上移 1 个像素）之间切换。Ran 保持原来的平滑动画。
