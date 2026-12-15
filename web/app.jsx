@@ -16,7 +16,7 @@ function Logo(){
   <text x="392" y="64" fill="#ffda12" stroke="#063893" strokeWidth="5" fontSize="68">★</text>
  </svg>
 }
-const phases={planning:'队长分工',parallel:'并行分析',review:'交换初稿 · 交叉复核',summary:'汇总中',done:'已完成',failed:'未完成'}
+const phases={planning:'Assigning tasks',parallel:'Working in parallel',review:'Peer review',summary:'Writing the summary',done:'Complete',failed:'Incomplete'}
 function Step({s}){
  let output=s.output||''
  if(s.step==='plan'&&output){
@@ -27,7 +27,7 @@ function Step({s}){
  }
  const elapsed=s.responded&&s.working?((s.responded-s.working)/1000).toFixed(1)+'s':''
  return <details className="step">
-   <summary>{s.actor} · {s.title}<small>{({done:'✓ '+elapsed,running:'进行中',pending:'准备中',failed:'失败'})[s.state]}</small></summary>
+   <summary>{s.actor} · {s.title}<small>{({done:'✓ '+elapsed,running:'Running',pending:'Pending',failed:'Failed'})[s.state]}</small></summary>
    {s.issue&&<p>{s.issue}</p>}
    <p>{output.replaceAll('**','')}</p>
    <small>{s.native} {s.usage!=null?' · '+fmt(s.usage)+' tokens':''}</small>
@@ -44,29 +44,62 @@ function Board({data,act,compose,write,goal,changeGoal,pending,pick}){
  return <>
  <section className="roster">{data.pets.map((p,i)=><button key={p.name} disabled={active} onClick={()=>pick(p.name)}>
    <Art id={p.name}/><b>{p.name}</b>
-   <small>{active?r.steps.find(s=>s.actor===p.name&&s.state==='running')?.title||'等候':!p.active?'待领养':p.pending?'待同步':fmt(p.remaining)}</small>
+   <small>{active?r.steps.find(s=>s.actor===p.name&&s.state==='running')?.title||'Waiting':!p.active?'Adopt me':p.pending?'Sync pending':fmt(p.remaining)}</small>
  </button>)}</section>
  {drafting?<section className="mission">
-  <b>交给队长 Mochi</b>
-  <textarea value={goal} onChange={e=>changeGoal(e.target.value)} placeholder="例如：为树屋设计新手引导，比较两种方案并检查风险。" maxLength={800} aria-label="小队目标"/>
-  <small>只读讨论 · 6 次真实 Codex 对话。初稿与复核意见会在三只宠物间共享。每只至少 35k 预算。</small>
-  {!data.orchestrator?<p>请在 Orca 终端运行 npm start</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>去领养 {missing.name}</button>:
-    !ready?<button disabled={!!pending} className="yellow" onClick={()=>act('prepare')}>补足小队预算 · {fmt(cost)}</button>:
-    <button className="yellow" disabled={!!pending||!goal.trim()} onClick={()=>act('team',goal.trim())}>开始协作</button>}
-  {!ready&&!missing&&<small>从背包分配至每只至少 40k，缺口 {fmt(Math.max(0,cost-data.pets[0].available))} 将添加为本地预算。</small>}
-  {r&&<button className="link" onClick={()=>write(false)}>查看上轮成果</button>}
+  <b>Give Mochi a team goal</b>
+  <textarea value={goal} onChange={e=>changeGoal(e.target.value)} placeholder="Try: Design a treehouse tour for new players. Compare two approaches and flag any risks." maxLength={800} aria-label="Team goal"/>
+  <small>The team shares drafts and feedback across six read-only Codex chats. Each pet needs at least 35k tokens.</small>
+  {!data.orchestrator?<p>Run npm start in the Orca terminal.</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>Adopt {missing.name}</button>:
+    !ready?<button disabled={!!pending} className="yellow" onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>:
+    <button className="yellow" disabled={!!pending||!goal.trim()} onClick={()=>act('team',goal.trim())}>Start team run</button>}
+  {!ready&&!missing&&<small>Your backpack will top up each pet’s balance to at least 40k tokens. We’ll add {fmt(Math.max(0,cost-data.pets[0].available))} local tokens to cover the shortfall.</small>}
+  {r&&<button className="link" onClick={()=>write(false)}>View previous results</button>}
  </section>:<>
-   <div className="sub">{phases[r.phase]} <small>{r.steps.filter(s=>s.state==='done').length}/6 {r.overlap>0?'· 并行 '+(r.overlap/1000).toFixed(1)+'s':''}</small></div>
+   <div className="sub">{phases[r.phase]} <small>{r.steps.filter(s=>s.state==='done').length}/6 {r.overlap>0?'· In parallel for '+(r.overlap/1000).toFixed(1)+'s':''}</small></div>
    <section className="results" key={r.id}>
    {r.issue&&<p className="error">{r.issue}</p>}
-   {final?.state==='done'&&<><b>★ Mochi 的汇总</b><p>{final.output.replaceAll('**','')}</p></>}
-   <b>本轮目标</b><p>{r.objective}</p>
+   {final?.state==='done'&&<><b>★ Mochi’s summary</b><p>{final.output.replaceAll('**','')}</p></>}
+   <b>Team goal</b><p>{r.objective}</p>
    {r.steps.map(s=><Step key={s.step} s={s}/>)}
    <small>{r.native} · {fmt(r.steps.reduce((n,s)=>n+(s.usage||0),0))} tokens</small>
    </section>
-   {!active&&<button className="yellow" onClick={()=>write(true)}>＋ 新协作</button>}
+   {!active&&<button className="yellow" onClick={()=>write(true)}>+ New team goal</button>}
  </>}
  </>
+}
+
+function Revision({value}){
+ if(!value)return '—'
+ return <code title={value}>{String(value).replace(/\b[0-9a-f]{8,64}\b/gi,hash=>hash.slice(0,7))}</code>
+}
+function runTime(value){
+ if(value==null)return '—'
+ const date=new Date(value)
+ return isNaN(date)?value:date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
+}
+function DevRun({run}){
+ if(!run)return <section>No Orca development run yet.</section>
+ const steps=run.steps||[]
+ return <section className="results" key={run.runId}>
+   <div className="phase">{run.phase} <small>{steps.filter(s=>s.state==='done').length}/{steps.length} done</small></div>
+   <p>{run.goal}</p>
+   <dl>
+     <dt>Run ID</dt><dd><code>{run.runId}</code></dd>
+     <dt>Merge</dt><dd><Revision value={run.merge}/></dd>
+   </dl>
+   {run.error&&<p className="error" role="alert">{run.error}</p>}
+   {steps.map((s,i)=><details className="step" key={s.actor+i}>
+     <summary>{s.actor} · {s.state} {s.commit&&<Revision value={s.commit}/>}</summary>
+     <dl>
+       <dt>Branch</dt><dd>{s.branch||'—'}</dd>
+       <dt>Started</dt><dd>{runTime(s.started)}</dd>
+       <dt>Ended</dt><dd>{runTime(s.ended)}</dd>
+       <dt>Tokens</dt><dd>{fmt(s.usage)??'—'}</dd>
+     </dl>
+     {s.summary&&<p>{s.summary}</p>}
+   </details>)}
+ </section>
 }
 
 function App(){
@@ -78,7 +111,7 @@ function App(){
    const v=++version.current
    const r=await fetch(body?'/api/action':'/api/room',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
    const next=await r.json()
-   if(!r.ok)throw Error(next.error||'无法读取树屋')
+   if(!r.ok)throw Error(next.error||'Couldn’t load the treehouse.')
    if(v===version.current||body)set(next)
    disconnect(false)
    return next
@@ -102,7 +135,7 @@ function App(){
  if(pending==='talk'&&!workers.includes(name))workers.push(name)
  events.current={eating,workers}
  const working=workers.includes(name)
- const pick=(n,p='pet')=>{if(!pending){select(n);open(p)}else say('请等当前操作完成')}
+ const pick=(n,p='pet')=>{if(!pending){select(n);open(p)}else say('Please wait for the current action to finish.')}
  async function act(action,value){
    if(pending)return
    wait(action)
@@ -110,20 +143,20 @@ function App(){
      const next=await update({name,action,value,key:crypto.randomUUID()})
      const p=next.pets.find(x=>x.name===name)
      if(action==='team'){write(false);changeGoal('');open('team')}
-     if(action==='prepare')say('已分配本地预算，不涉及购买')
-     if(action==='feed'){eat(name);setTimeout(()=>eat(''),1800);say(name+' 吃了'+foodNames[value]+'  +'+fmt(data.foods[value])+' tokens'); open('pet')}
-     if(action==='grant'){say('背包 +50,000 tokens');open('pet')}
+     if(action==='prepare')say('Local tokens allocated. No purchase was made.')
+     if(action==='feed'){eat(name);setTimeout(()=>eat(''),1800);say(name+' ate a '+foodNames[value].toLowerCase()+'  +'+fmt(data.foods[value])+' tokens'); open('pet')}
+     if(action==='grant'){say('Added 50,000 tokens to your backpack.');open('pet')}
      if(action==='talk'){edit(d=>({...d,[name]:''}));open('history')}
-     if(action==='renew'){say('已开启新会话，旧对话仍可查看');open('pet')}
-     if(action==='hatch')say('欢迎回家，'+name+'！')
-     if(action==='status')say(p.reason||'已同步 Orca')
-   }catch(e){if(action==='talk')open('history');say(e.message==='insufficient pantry'?'背包不足，请先补充预算':e.message)}
+     if(action==='renew'){say('New chat started. You can still read past messages.');open('pet')}
+     if(action==='hatch')say('Welcome home, '+name+'!')
+     if(action==='status')say(p.reason||'Synced with Orca')
+   }catch(e){if(action==='talk')open('history');say(e.message==='insufficient pantry'?'Top up your backpack first.':e.message)}
    finally{wait('');dragging('')}
  }
  function feed(k){
    dragging('')
    if(!data.foods[k]||!pet.active)return
-   if(pet.remaining+data.foods[k]>pet.capacity)return say('饭碗装不下啦，换一份小点的吧')
+   if(pet.remaining+data.foods[k]>pet.capacity)return say('That won’t fit in the bowl. Try a smaller snack!')
    if(data.foods[k]>pet.available){open('bag');return}
    act('feed',k)
  }
@@ -131,62 +164,66 @@ function App(){
  const drop={onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();if(drag)feed(drag)}}
  const message=pet?.messages?.findLast(m=>!m.archived&&m.author==='assistant')?.body
  const fault=data?.errors[name]||pet?.reason
- const status=!pet?.active?'待领养':working?'工作中':fault?'需处理':pet.pending?'同步中':pet.hungry?'饿了':pet.state==='waiting'||pet.state==='blocked'?'等你确认':'可工作'
+ const status=!pet?.active?'Adopt me':working?'Working':fault?'Needs attention':pet.pending?'Syncing':pet.hungry?'Hungry':pet.state==='waiting'||pet.state==='blocked'?'Waiting for you':'Ready'
  return <div className="stage">
   <div ref={game} id="game"/><Logo/>
-  {!pet?<div className="toast">{offline?'连接失败，请检查本机服务':'正在回家…'}</div>:<>
-  <header><button className="toy launchTeam" onClick={()=>{write(!team);toggle('team')}}>{teamed?'协作中…':'小队协作'}</button><button className="toy" title="聊天记录" onClick={()=>toggle('history')}>✉</button>
-    <button className="toy balance" onClick={()=>toggle('bag')} title="补充本地预算"><b>★</b>{fmt(pet.available)} <em>＋</em></button></header>
+  {!pet?<div className="toast">{offline?'Can’t connect. Check the local server.':'Heading home…'}</div>:<>
+  <header>
+    <button className="toy launch" title="Orca development run" aria-expanded={panel==='dev'} onClick={()=>toggle('dev')}>Dev</button>
+    <button className="toy launch" onClick={()=>{write(!team);toggle('team')}}>{teamed?'Team at work…':'Team'}</button>
+    <button className="toy" title="Chat history" aria-label="Chat history" onClick={()=>toggle('history')}>✉</button>
+    <button className="toy balance" onClick={()=>toggle('bag')} title="Top up local tokens" aria-label={fmt(pet.available)+' local tokens available. Top up'}><b>★</b>{fmt(pet.available)} <em>+</em></button></header>
   <span id="ran" className="tag">Ran</span>
   {data.pets.map(p=>{
     const [x,y,w]=positions[p.name]
     const chosen=p.name===name
-    return <button key={p.name} aria-label={'查看 '+p.name} className={'actor '+(chosen?'selected ':'')+(chosen&&drag?'target':'')}
+    return <button key={p.name} aria-label={'View '+p.name} className={'actor '+(chosen?'selected ':'')+(chosen&&drag?'target':'')}
       style={{left:x/15.85+'%',top:y/9.92+'%',width:w/15.85+'%',height:w*.083+'%'}}
       onClick={()=>pick(p.name)} {...chosen?drop:{}}>
-      <span className="tag">{p.name}{!p.active?' ＋':''}</span>
-      {taskFor(p.name)?<span className="bubble">{taskFor(p.name).title}…</span>:chosen&&!teamed&&<span className="bubble">{eating===name?'好吃！':!p.active?'带我回家吧！':working?'正在工作…':fault?'点击信封查看问题':p.hungry?'想吃饭团了…':message?message.replaceAll('**','').slice(0,24)+(message.length>24?'…':''):'你好，Ran！'}</span>}
+      <span className="tag">{p.name}{!p.active?' +':''}</span>
+      {taskFor(p.name)?<span className="bubble">{taskFor(p.name).title}…</span>:chosen&&!teamed&&<span className="bubble">{eating===name?'Yum!':!p.active?'Take me home!':working?'Working…':fault?'Open chat to see what went wrong.':p.hungry?'Craving a rice ball…':message?message.replaceAll('**','').slice(0,24)+(message.length>24?'…':''):'Hi, Ran!'}</span>}
     </button>
   })}
-  <button className={'bowl '+(drag?'target':'')} title="喂食" onClick={()=>open('pet')} {...drop}>♥</button>
+  <button className={'bowl '+(drag?'target':'')} title="Feed your pet" aria-label="Feed your pet" onClick={()=>open('pet')} {...drop}>♥</button>
   {panel&&<aside className={'toy card '+panel}>
-    <h2>{({team:'树屋小队',pet:name,bag:'我的背包',history:'与 '+name+' 对话',friends:'树屋伙伴',quick:'快捷消息',renew:'新会话'})[panel]}</h2>
-    <button className="close" title="关闭" onClick={()=>open('')}>×</button>
+    <h2>{({dev:'Orca dev run',team:'Treehouse team',pet:name,bag:'My backpack',history:'Chat with '+name,friends:'Treehouse pals',quick:'Quick messages',renew:'New chat'})[panel]}</h2>
+    <button className="close" title="Close" aria-label="Close" onClick={()=>open('')}>×</button>
+    {panel==='dev'&&<DevRun run={data.dev}/>}
     {panel==='team'&&<Board {...{data,act,compose,write,goal,changeGoal,pending,pick}}/>}
     {panel==='pet'&&<>
      <section className="profile"><div className="avatar"><Art id={name}/></div>
        <div className="info"><strong>Codex</strong> <small>{status}</small>
-       {pet.active?<><div>饥饿值 <b>{pet.hunger}%</b></div>
+       {pet.active?<><div>Hunger <b>{pet.hunger}%</b></div>
        <div className="meter"><div style={{width:pet.hunger+'%'}}/></div>
-       <div>饭碗 <b>{fmt(pet.remaining)} / 50k</b></div>
-       <div className="meter green"><div style={{width:Math.max(0,pet.remaining/500)+'%'}}/></div></>:<p>领养会创建独立的 Orca 会话。</p>}</div>
+       <div>Bowl <b>{fmt(pet.remaining)} / 50k</b></div>
+       <div className="meter green"><div style={{width:Math.max(0,pet.remaining/500)+'%'}}/></div></>:<p>Adopting a pet starts a separate Orca session.</p>}</div>
      </section>
-     {pet.active?<><div className="sub">零食袋 <small>点击或拖给 {name}</small></div>
+     {pet.active?<><div className="sub">Snacks <small>Click a snack or drag it to {name}</small></div>
      <section className="foods">{Object.entries(data.foods).map(([k,n])=>
        <button draggable key={k} title={foodNames[k]+' +'+fmt(n)} onDragStart={e=>{dragging(k);e.dataTransfer.setData('text/plain',k)}} onDragEnd={()=>dragging('')} onClick={()=>feed(k)}>
-         <Art id={k}/>{foodNames[k]} +{n/1000}k</button>)}</section>
-     <div className="foot">已用 {fmt(pet.used)} tokens <button onClick={()=>act('status')}>↻ 同步</button></div></>:
-     <button className="yellow" disabled={!!pending} onClick={()=>act('hatch')}>{pending?'正在孵化…':'领养 '+name}</button>}
+         <Art id={k}/>{foodNames[k]}<br/>+{n/1000}k</button>)}</section>
+     <div className="foot">{fmt(pet.used)} tokens used <button onClick={()=>act('status')}>↻ Sync</button></div></>:
+     <button className="yellow" disabled={!!pending} onClick={()=>act('hatch')}>{pending?'Hatching…':'Adopt '+name}</button>}
     </>}
-    {panel==='renew'&&<section><p>为 {name} 新建 Codex 对话？宠物、预算和旧消息都会保留。新会话没有旧对话上下文。</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>确认新建</button></section>}
-    {panel==='bag'&&<section><h3>可分配 {fmt(pet.available)} tokens</h3>
-      <p>草莓 +5k　饭团 +25k　便当 +50k</p><p>饭碗上限 50k，低于 16k 要先喂食。补充的是本地预算，不会购买或重置模型额度。</p>
-      <button disabled={!!pending} className="yellow" onClick={()=>act('grant')}>补充 50,000 tokens</button>
-      <button className="link" onClick={()=>open('pet')}>返回宠物卡</button></section>}
-    {panel==='friends'&&<section>{data.pets.map(p=><button className="friend" key={p.name} onClick={()=>pick(p.name)}><Art id={p.name}/>{p.name}<small>{p.active?fmt(p.remaining)+' tokens':'待领养'}</small></button>)}</section>}
-    {panel==='quick'&&<section>{['今天我们做什么？','帮我总结一下进度','下一步需要我做什么？','辛苦啦，休息一下吧！'].map(s=><button className="friend" key={s} onClick={()=>{edit({...draft,[name]:s});open('pet')}}>{s}</button>)}</section>}
-    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'旧会话 · '}{m.author==='user'?'Ran':name}</strong>{m.body}</p>)}
-      {!pet.messages?.length&&'还没有对话'}{pending==='talk'&&<p>{draft[name]}<br/>正在等待回复…</p>}{fault&&<p>{fault}</p>}<div ref={bottom}/></section>
-      <div className="foot">{pet.active&&<button onClick={()=>open("renew")}>新会话</button>}<button onClick={()=>pet.active?act('status'):open('pet')}>{pet.active?'↻ 同步':'领养'}</button></div></>}
+    {panel==='renew'&&<section><p>Start a new Codex chat with {name}? You’ll keep your pet, budget and past messages. The new chat starts with no previous context.</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>Start new chat</button></section>}
+    {panel==='bag'&&<section><h3>{fmt(pet.available)} tokens available</h3>
+      <p>Strawberry +5k · Rice ball +25k · Bento +50k</p><p>The bowl holds 50k tokens. Feed your pet before chatting if it has less than 16k left. Topping up only adds local tokens. It won’t buy or reset model credits.</p>
+      <button disabled={!!pending} className="yellow" onClick={()=>act('grant')}>Add 50,000 tokens</button>
+      <button className="link" onClick={()=>open('pet')}>Back to pet card</button></section>}
+    {panel==='friends'&&<section>{data.pets.map(p=><button className="friend" key={p.name} onClick={()=>pick(p.name)}><Art id={p.name}/>{p.name}<small>{p.active?fmt(p.remaining)+' tokens':'Adopt me'}</small></button>)}</section>}
+    {panel==='quick'&&<section>{['What are we doing today?','Can you summarize our progress?','What do you need from me next?','Great work! Take a break.'].map(s=><button className="friend" key={s} onClick={()=>{edit({...draft,[name]:s});open('pet')}}>{s}</button>)}</section>}
+    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'Past chat · '}{m.author==='user'?'Ran':name}</strong>{m.body}</p>)}
+      {!pet.messages?.length&&'No messages yet'}{pending==='talk'&&<p>{draft[name]}<br/>Waiting for a reply…</p>}{fault&&<p>{fault}</p>}<div ref={bottom}/></section>
+      <div className="foot">{pet.active&&<button onClick={()=>open("renew")}>New chat</button>}<button onClick={()=>pet.active?act('status'):open('pet')}>{pet.active?'↻ Sync':'Adopt'}</button></div></>}
    </aside>}
-   <button className="corner left toy" onClick={()=>toggle('friends')} title="树屋伙伴">🐾</button>
-   <form className="toy" onSubmit={e=>{e.preventDefault();if(!pet.active||pet.hungry){open('pet');return say(pet.active?'先给我喂点吃的吧':'请先领养宠物')}if(draft[name]?.trim()&&!working)act('talk',draft[name])}}>
-    <button type="button" className="smile" title="快捷消息" onClick={()=>toggle('quick')}>☻</button>
-    <input maxLength={1800} aria-label="聊天" disabled={!!pending||teamed} placeholder={teamed?'小队协作中…':working?'正在工作…':'和 '+name+' 聊聊…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
-    <button className="send" title="发送到 Orca Codex" disabled={!!pending||working||teamed}>➤</button>
+   <button className="corner left toy" onClick={()=>toggle('friends')} title="Treehouse pals" aria-label="Treehouse pals">🐾</button>
+   <form className="toy" onSubmit={e=>{e.preventDefault();if(!pet.active||pet.hungry){open('pet');return say(pet.active?'Feed me first, please!':'Adopt a pet first.')}if(draft[name]?.trim()&&!working)act('talk',draft[name])}}>
+    <button type="button" className="smile" title="Quick messages" aria-label="Quick messages" onClick={()=>toggle('quick')}>☻</button>
+    <input maxLength={1800} aria-label="Chat" disabled={!!pending||teamed} placeholder={teamed?'The team is working…':working?'Working…':'Chat with '+name+'…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
+    <button className="send" title="Send to Orca Codex" aria-label="Send to Orca Codex" disabled={!!pending||working||teamed}>➤</button>
    </form>
-   <button className="corner right toy" onClick={()=>toggle('bag')} title="我的背包">🎒</button>
-   {(toast||offline)&&<div className="toast">{offline?'本地服务断开，正在重连':toast}</div>}
+   <button className="corner right toy" onClick={()=>toggle('bag')} title="My backpack" aria-label="My backpack">🎒</button>
+   {(toast||offline)&&<div className="toast">{offline?'Lost connection to the local server. Reconnecting…':toast}</div>}
   </>}
  </div>
 }
