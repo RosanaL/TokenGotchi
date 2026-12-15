@@ -1,6 +1,24 @@
-# TokenGotchi · Phase 6
+# TokenGotchi · Treehouse
 
 Use Node.js 24 on macOS with Orca running and signed into Codex. From this Git workspace, run `npm ci` once, then `npm start` in a dedicated Orca terminal. Visit http://127.0.0.1:4317 in Orca. Stop with Ctrl+C. Keep the port local on a trusted machine. The site reads pet chats and can run real Codex tasks with Orca permissions. Never send secrets. Use `npm test` for offline tests.
+
+## Phase 7 · Adoption and customization
+
+Choose an empty slot and select **Adopt**, or open an existing pet and select **Customize**. Pick one of three pixel shapes, five colors, a nickname and an agent name such as Tester or Code Reviewer. The nickname identifies the pet on screen. The agent name is a label included in prompts. Neither changes repository permissions. The three slots keep their original IDs and worktrees.
+
+Orca supplies the OpenAI model list on demand. Only Codex has a connected usage meter. Other companies remain disabled. An appearance edit keeps the current chat. **Save & start new chat** switches the model and archives the old conversation. Feed balances and usage carry over. Changes are local to this workspace.
+
+## Phase 8 · Team identity and room lighting
+
+Team and Dev capture nicknames, labels and models at the start of a run. The routing keys remain Mochi (lead), Pip and Momo (workers). Dev starts each worktree chat with its own pet’s model. Existing runs still use their original names. Use the moon or sun to toggle local lighting.
+
+## Phase 9 · Token history
+
+Click **used ›** on a pet card for lifetime feeding and usage totals and the last 30 events. Chat and Team share a session, so their usage appears together. Dev worktrees have separate counters. Timestamps show local ledger entries. Sync refreshes usage. Counts can include cached input and outstanding debt.
+
+## Implementation
+
+React 19, JavaScript/JSX and CSS provide the controls. Phaser 3 uses Canvas 2D for the room and characters. esbuild bundles the client on startup. Node.js 24 serves the app over local HTTP, stores data through node:sqlite and calls Orca CLI. Git worktrees isolate code edits.
 
 ## Dev · Write code
 
@@ -16,7 +34,7 @@ The prompt requests read-only analysis. The chats retain their actual Orca permi
 
 Click the floor to move Ran. Click a pet or the paw to switch. Adoption opens a separate chat. Click a snack or drag it onto the selected pet or blue bowl. The bag adds local budget. Enter sends a message. The smile opens quick phrases. The envelope shows history and can start a fresh chat. Archived messages stay available for reading. Use Sync after external activity.
 
-The three slots are Mochi, Pip and Momo. Mochi has eating and working poses. See the [art checklist](ART-HANDOFF.md). Replace web/art/room.png at 1585:992. Use transparent PNGs with simple names in web/art/ and map custom keys like Mochi, eat and work to /art/ paths in web/art.js. Other keys use sprites.png. Positions give foot center x, y and width. Restart and refresh after editing. UI lives in web/app.jsx and web/style.css. Phaser lives in web/game.js.
+The [art checklist](ART-HANDOFF.md) describes the assets. Replace room.png at 1585:992. The 1× pixel exports go in web/art/pets/. Cat frames cover idle, work, hungry, wait, eat and happy. Seal and Bunny use one frame each with a stepped hop. Update the source palette keys in web/pixels.js when changing art colors. Positions in web/art.js set the foot center and nominal width. The book and game share the same palette and pixel renderer. Restart and refresh after editing.
 
 ## CLI and budget
 

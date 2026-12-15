@@ -1,3 +1,4 @@
+import {Book,Portrait} from './Book'
 import React,{useState as state,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {frames,positions,custom,foodNames} from './art'
@@ -17,17 +18,18 @@ function Logo(){
  </svg>
 }
 const phases={planning:'Assigning tasks',parallel:'Working in parallel',review:'Peer review',summary:'Writing the summary',done:'Complete',failed:'Incomplete'}
-function Step({s}){
+const label=(run,slot)=>run.roster?.[slot]?.nickname||slot
+function Step({s,run}){
  let output=s.output||''
  if(s.step==='plan'&&output){
    try{
      const plan=JSON.parse(output.replace(/^```(?:json)?\s*|\s*```$/gi,''))
-     output='Pip · '+plan.Pip+'\nMomo · '+plan.Momo
+     output=label(run,'Pip')+' · '+plan.Pip+'\n'+label(run,'Momo')+' · '+plan.Momo
    }catch{}
  }
  const elapsed=s.responded&&s.working?((s.responded-s.working)/1000).toFixed(1)+'s':''
  return <details className="step">
-   <summary>{s.actor} · {s.title}<small>{({done:'✓ '+elapsed,running:'Running',pending:'Pending',failed:'Failed'})[s.state]}</small></summary>
+   <summary>{label(run,s.actor)} · {s.title}<small>{({done:'✓ '+elapsed,running:'Running',pending:'Pending',failed:'Failed'})[s.state]}</small></summary>
    {s.issue&&<p>{s.issue}</p>}
    <p>{output.replaceAll('**','')}</p>
    <small>{s.native} {s.usage!=null?' · '+fmt(s.usage)+' tokens':''}</small>
@@ -43,13 +45,13 @@ function Board({data,act,compose,write,goal,changeGoal,pending,pick}){
  const drafting=!active&&(compose||!r)
  return <>
  <section className="roster">{data.pets.map((p,i)=><button key={p.name} disabled={active} onClick={()=>pick(p.name)}>
-   <Art id={p.name}/><b>{p.name}</b>
+   <Portrait pet={p}/><b>{p.nickname}</b>
    <small>{active?r.steps.find(s=>s.actor===p.name&&s.state==='running')?.title||'Waiting':!p.active?'Adopt me':p.pending?'Sync pending':fmt(p.remaining)}</small>
  </button>)}</section>
  {drafting?<section className="mission">
-  <b>Give Mochi a team goal</b>
+  <b>Give {data.pets[0].nickname} a team goal</b>
   <textarea value={goal} onChange={e=>changeGoal(e.target.value)} placeholder="Try: Design a treehouse tour for new players. Compare two approaches and flag any risks." maxLength={800} aria-label="Team goal"/>
-  <small>The team shares drafts and feedback across six read-only Codex chats. Each pet needs at least 35k tokens.</small>
+  <small>The team shares drafts and feedback across six read-only Codex turns. Each pet needs at least 35k tokens.</small>
   {!data.orchestrator?<p>Run npm start in the Orca terminal.</p>:missing?<button className="yellow" onClick={()=>pick(missing.name)}>Adopt {missing.name}</button>:
     !ready?<button disabled={!!pending} className="yellow" onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>:
     <button className="yellow" disabled={!!pending||!goal.trim()} onClick={()=>act('team',goal.trim())}>Start team run</button>}
@@ -59,9 +61,9 @@ function Board({data,act,compose,write,goal,changeGoal,pending,pick}){
    <div className="sub">{phases[r.phase]} <small>{r.steps.filter(s=>s.state==='done').length}/6 {r.overlap>0?'· In parallel for '+(r.overlap/1000).toFixed(1)+'s':''}</small></div>
    <section className="results" key={r.id}>
    {r.issue&&<p className="error">{r.issue}</p>}
-   {final?.state==='done'&&<><b>★ Mochi’s summary</b><p>{final.output.replaceAll('**','')}</p></>}
+   {final?.state==='done'&&<><b>★ {label(r,'Mochi')}’s summary</b><p>{final.output.replaceAll('**','')}</p></>}
    <b>Team goal</b><p>{r.objective}</p>
-   {r.steps.map(s=><Step key={s.step} s={s}/>)}
+   {r.steps.map(s=><Step key={s.step} s={s} run={r}/>)}
    <small>{r.native} · {fmt(r.steps.reduce((n,s)=>n+(s.usage||0),0))} tokens</small>
    </section>
    {!active&&<button className="yellow" onClick={()=>write(true)}>+ New team goal</button>}
@@ -95,14 +97,14 @@ function DevBoard({data,act,pending}){
    {!data.dev?.active&&<button className="yellow" onClick={()=>write(true)}>+ New dev task</button>}
  </>
  return <section className="mission">
-   <label>What should Mochi build?
+   <label>What should {data.pets[0].nickname} build?
      <textarea value={goal} onChange={e=>setGoal(e.target.value)} maxLength={800} placeholder="Add a snack counter and test the totals."/>
    </label>
    <small>Separate files with commas. End folders with /.</small>
-   {['Pip','Momo'].map(who=><label key={who}>{who} can edit
+   {['Pip','Momo'].map(who=><label key={who}>{data.pets.find(p=>p.name===who).nickname} can edit
      <input placeholder={who==='Pip'?'web/':'budget.test.mjs'} value={paths[who]} onChange={e=>setPaths({...paths,[who]:e.target.value})} maxLength={500}/>
    </label>)}
-   <small>Uses real Codex sessions. Workers edit separate Git worktrees. Mochi reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
+   <small>Uses real Codex sessions. Workers edit separate Git worktrees. {data.pets[0].nickname} reviews and merges locally into tokengotchi/mochi. Tests run on the merged code.</small>
    {!data.orchestrator?<p>Start the server in Orca.</p>:data.pets.some(p=>!p.active||p.pending)?<p>Adopt and sync all three pets first.</p>:
      ready?<button className="yellow" disabled={!!pending||!goal.trim()||!scope('Pip').paths.length||!scope('Momo').paths.length} onClick={submit}>Start coding</button>:
      <button className="yellow" disabled={!!pending} onClick={()=>act('prepare')}>Top up team budget · {fmt(cost)}</button>}
@@ -113,9 +115,9 @@ function DevBoard({data,act,pending}){
 function devTitle(s){
  return s.key==='Plan'?'Plan':s.key==='Review'?'Review & merge':'Code'
 }
-function devSummary(s){
+function devSummary(s,run){
  if(s.key==='Plan'&&s.summary){
-   try{const plan=JSON.parse(s.summary);return 'Pip · '+plan.Pip+'\nMomo · '+plan.Momo}catch{}
+   try{const plan=JSON.parse(s.summary);return label(run,'Pip')+' · '+plan.Pip+'\n'+label(run,'Momo')+' · '+plan.Momo}catch{}
  }
  return s.summary?.replaceAll('**','')
 }
@@ -132,23 +134,67 @@ function DevRun({run}){
    </dl>
    {run.error&&<p className="error" role="alert">{run.error}</p>}
    {steps.map((s,i)=><details className="step" key={s.actor+i}>
-     <summary>{s.actor} · {devTitle(s)} <small>{s.state==='done'?'✓':s.state} {s.commit&&<Revision value={s.commit}/>}</small></summary>
+     <summary>{label(run,s.actor)} · {devTitle(s)} <small>{s.state==='done'?'✓':s.state} {s.commit&&<Revision value={s.commit}/>}</small></summary>
      <dl>
+       {run.roster?.[s.actor]&&<><dt>Model</dt><dd>{run.roster[s.actor].model}</dd></>}
        <dt>Branch</dt><dd>{s.branch||'—'}</dd>
        <dt>Started</dt><dd>{runTime(s.started)}</dd>
        <dt>Ended</dt><dd>{runTime(s.ended)}</dd>
        <dt>Tokens</dt><dd>{fmt(s.usage)??'—'}</dd>
      </dl>
-     <p>{devSummary(s)}</p>
+     <p>{devSummary(s,run)}</p>
      {s.files?.length>0&&<small>{s.files.join(', ')}</small>}
    </details>)}
  </section>
 }
 
+function TokenLog({pet,act,pending,open}){
+ const [data,show]=state()
+ useEffect(()=>{
+   const controller=new AbortController()
+   fetch('/api/tokens/'+pet.name,{signal:controller.signal})
+    .then(r=>r.json()).then(show).catch(()=>{if(!controller.signal.aborted)show({error:'Unable to load token history.'})})
+   return ()=>controller.abort()
+ },[pet.name,pet.used,pet.remaining])
+ return <>
+  <section className="journal">
+    <b>{pet.nickname} · {fmt(pet.remaining)} in bowl</b>
+    {!data?<p>Loading…</p>:data.error?<p>{data.error}</p>:<>
+      <div className="totals">
+       <span>Fed<b>+{fmt(data.totals.fed)}</b></span>
+       <span>Chat + Team<b>−{fmt(data.totals.social)}</b></span>
+       <span>Dev<b>−{fmt(data.totals.dev)}</b></span>
+      </div>
+      <small>{pet.pending?'Usage sync pending. ':''}Last 30 entries · local tokens</small>
+      <div className="entries">
+      {!data.events.length&&<p>No snacks or usage yet.</p>}
+      {data.events.map(e=><div key={e.seq}>
+        <span>{e.food?(foodNames[e.food]||'Team refill'):e.groupName==='dev'?'Dev':'Chat + Team'}
+          <small>{runTime(e.time)}{e.model&&<><br/>{e.model}</>}</small></span>
+        <b className={e.food?'credit':'debit'}>{e.food?'+':'−'}{fmt(e.tokens)}</b>
+      </div>)}
+      </div>
+    </>}
+  </section>
+  <div className="foot"><button onClick={()=>open('pet')}>Back to pet</button><button disabled={!!pending} onClick={()=>act('status')}>↻ Sync</button></div>
+ </>
+}
+
+function NightLights(){
+ const points=Array.from({length:23},(_,i)=>{
+   const x=i/22
+   return [x*1585,Math.round(62+78*Math.abs(Math.sin(x*2*Math.PI)))]
+ })
+ return <div className="glow" aria-hidden="true">
+   <svg viewBox="0 0 1585 992"><polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="#172047" strokeWidth="3"/></svg>
+   {points.map(([x,y],i)=><i key={i} style={{left:x/15.85+'%',top:y/9.92+'%',animationDelay:-i*.37+'s'}}/>)}
+ </div>
+}
 function App(){
- const [data,set]=state(),[name,select]=state('Mochi'),[panel,open]=state('pet'),[draft,edit]=state({}),
+ const [data,set]=state(),[name,select]=state('Mochi'),[book,showBook]=state(false),[happy,cheer]=state(''),[panel,open]=state('pet'),[draft,edit]=state({}),
  [toast,notify]=state(''),[eating,eat]=state(''),[pending,wait]=state(''),[drag,dragging]=state(''),[offline,disconnect]=state(false)
  const [goal,changeGoal]=state(''),[compose,write]=state(false)
+ const [night,darken]=state(()=>localStorage.getItem('treehouse-light')==='night')
  const game=useRef(),events=useRef({workers:[]}),timer=useRef(),bottom=useRef(),version=useRef(0)
  const update=async(body)=>{
    const v=++version.current
@@ -180,7 +226,8 @@ function App(){
  }
  const workers=data?Object.keys(positions).filter(k=>taskFor(k)||data.busy[k]==='talk'||data.pets.find(p=>p.name===k)?.state==='working'):[]
  if(pending==='talk'&&!workers.includes(name))workers.push(name)
- events.current={eating,workers}
+ const offset=!panel?0:['team','dev'].includes(panel)?168:88
+ events.current={eating,workers,pets:data?.pets,happy,night,offset}
  const working=workers.includes(name)
  const pick=(n,p='pet')=>{if(!pending){select(n);open(p)}else say('Please wait for the current action to finish.')}
  async function act(action,value){
@@ -192,13 +239,16 @@ function App(){
      if(action==='develop')return true
      if(action==='team'){write(false);changeGoal('');open('team')}
      if(action==='prepare')say('Local tokens allocated. No purchase was made.')
-     if(action==='feed'){eat(name);setTimeout(()=>eat(''),1800);say(name+' ate a '+foodNames[value].toLowerCase()+'  +'+fmt(data.foods[value])+' tokens'); open('pet')}
+     if(action==='feed'){eat(name);setTimeout(()=>eat(''),1800);say(p.nickname+' ate a '+foodNames[value].toLowerCase()+'  +'+fmt(data.foods[value])+' tokens'); open('pet')}
      if(action==='grant'){say('Added 50,000 tokens to your backpack.');open('pet')}
-     if(action==='talk'){edit(d=>({...d,[name]:''}));open('history')}
+     if(action==='talk'){cheer(name);setTimeout(()=>cheer(''),2800);edit(d=>({...d,[name]:''}));open('history')}
      if(action==='renew'){say('New chat started. You can still read past messages.');open('pet')}
-     if(action==='hatch')say('Welcome home, '+name+'!')
+     if(action==='hatch'||action==='customize'){
+       showBook(false);open('pet');cheer(name);setTimeout(()=>cheer(''),2400)
+       say(action==='hatch'?'Welcome home, '+p.nickname+'!':value.newChat?'New chat started for '+p.nickname+'.':p.nickname+' saved!')
+     }
      if(action==='status')say(p.reason||'Synced with Orca')
-   }catch(e){if(action==='talk')open('history');say(e.message==='insufficient pantry'?'Top up your backpack first.':e.message)}
+   }catch(e){if(action==='hatch'||action==='customize')throw e;if(action==='talk')open('history');say(e.message==='insufficient pantry'?'Top up your backpack first.':e.message)}
    finally{wait('');dragging('')}
  }
  function feed(k){
@@ -213,10 +263,14 @@ function App(){
  const message=pet?.messages?.findLast(m=>!m.archived&&m.author==='assistant')?.body
  const fault=data?.errors[name]||pet?.reason
  const status=!pet?.active?'Adopt me':working?'Working':fault?'Needs attention':pet.pending?'Syncing':pet.hungry?'Hungry':pet.state==='waiting'||pet.state==='blocked'?'Waiting for you':'Ready'
- return <div className="stage">
-  <div ref={game} id="game"/><Logo/>
+ return <div className={night?'stage night':'stage'}>
+  <div ref={game} id="game"/>
+  {night&&<NightLights/>}
+  <Logo/>
   {!pet?<div className="toast">{offline?'Can’t connect. Check the local server.':'Heading home…'}</div>:<>
+  {book&&<Book {...{pet,pets:data.pets,act,pending}} close={()=>showBook(false)}/>}
   <header>
+    <button className="toy light" aria-label={night?'Day mode':'Night mode'} title={night?'Day mode':'Night mode'} onClick={()=>{localStorage.setItem('treehouse-light',night?'day':'night');darken(!night)}}>{night?'☀':'☾'}</button>
     <button className="toy launch" title="Orca development run" aria-expanded={panel==='dev'} onClick={()=>toggle('dev')}>{data.dev?.active?'Coding…':'Dev'}</button>
     <button className="toy launch" onClick={()=>{write(!team);toggle('team')}}>{team?.finished===null?'Team at work…':'Team'}</button>
     <button className="toy" title="Chat history" aria-label="Chat history" onClick={()=>toggle('history')}>✉</button>
@@ -225,49 +279,51 @@ function App(){
   {data.pets.map(p=>{
     const [x,y,w]=positions[p.name]
     const chosen=p.name===name
-    return <button key={p.name} aria-label={'View '+p.name} className={'actor '+(chosen?'selected ':'')+(chosen&&drag?'target':'')}
-      style={{left:x/15.85+'%',top:y/9.92+'%',width:w/15.85+'%',height:w*.083+'%'}}
+    return <button key={p.name} aria-label={'View '+p.nickname} className={'actor '+(p.name==='Mochi'?'captain ':p.name==='Momo'?'door ':'')+(chosen?'selected ':'')+(chosen&&drag?'target':'')}
+      style={{left:(p.name==='Momo'?x-offset:x)/15.85+'%',top:y/9.92+'%',width:w/15.85+'%',height:(p.shape==='Bunny'?1.25:p.shape==='Cat'?1.12:1)*w/9.92+'%'}}
       onClick={()=>pick(p.name)} {...chosen?drop:{}}>
-      <span className="tag">{p.name}{!p.active?' +':''}</span>
+      <span className="tag">{p.nickname}{p.active?<small>{p.agentName}</small>:' +'}</span>
       {taskFor(p.name)?<span className="bubble">{taskFor(p.name).title}…</span>:chosen&&!teamed&&<span className="bubble">{eating===name?'Yum!':!p.active?'Take me home!':working?'Working…':fault?'Open chat to see what went wrong.':panel==='dev'&&data.dev?.phase==='merged'?(name==='Mochi'?'Both changes merged!':'My code is in!'):p.hungry?'Craving a rice ball…':message?message.replaceAll('**','').slice(0,24).replace(/[ —-]+$/,'')+(message.length>24?'…':''):'Hi, Ran!'}</span>}
     </button>
   })}
   <button className={'bowl '+(drag?'target':'')} title="Feed your pet" aria-label="Feed your pet" onClick={()=>open('pet')} {...drop}>♥</button>
   {panel&&<aside className={'toy card '+panel}>
-    <h2>{({dev:'Orca dev run',team:'Treehouse team',pet:name,bag:'My backpack',history:'Chat with '+name,friends:'Treehouse pals',quick:'Quick messages',renew:'New chat'})[panel]}</h2>
+    <h2>{({dev:'Orca dev run',team:'Treehouse team',pet:pet.nickname,tokens:'Token history',bag:'My backpack',history:'Chat with '+pet.nickname,friends:'Treehouse pals',quick:'Quick messages',renew:'New chat'})[panel]}</h2>
     <button className="close" title="Close" aria-label="Close" onClick={()=>open('')}>×</button>
+    {panel==='tokens'&&<TokenLog key={pet.name} {...{pet,act,pending,open}}/>}
     {panel==='dev'&&<DevBoard {...{data,act,pending}}/>}
     {panel==='team'&&<Board {...{data,act,compose,write,goal,changeGoal,pending,pick}}/>}
     {panel==='pet'&&<>
-     <section className="profile"><div className="avatar"><Art id={name}/></div>
-       <div className="info"><strong>Codex</strong> <small>{status}</small>
+     <section className="profile"><div className="avatar"><Portrait pet={pet}/></div>
+       <div className="info"><strong>{pet.agentName}</strong>
+       <div className="model">{pet.model||'OpenAI'} · {status}</div>
        {pet.active?<><div>Hunger <b>{pet.hunger}%</b></div>
        <div className="meter"><div style={{width:pet.hunger+'%'}}/></div>
        <div>Bowl <b>{fmt(pet.remaining)} / 50k</b></div>
        <div className="meter green"><div style={{width:Math.max(0,pet.remaining/500)+'%'}}/></div></>:<p>Adopting a pet starts a separate Orca session.</p>}</div>
      </section>
-     {pet.active?<><div className="sub">Snacks <small>Click a snack or drag it to {name}</small></div>
+     {pet.active?<><div className="sub">Snacks <small>Click a snack or drag it to {pet.nickname}</small></div>
      <section className="foods">{Object.entries(data.foods).map(([k,n])=>
        <button draggable key={k} title={foodNames[k]+' +'+fmt(n)} onDragStart={e=>{dragging(k);e.dataTransfer.setData('text/plain',k)}} onDragEnd={()=>dragging('')} onClick={()=>feed(k)}>
          <Art id={k}/>{foodNames[k]}<br/>+{n/1000}k</button>)}</section>
-     <div className="foot">{fmt(pet.used)} tokens used <button onClick={()=>act('status')}>↻ Sync</button></div></>:
-     <button className="yellow" disabled={!!pending} onClick={()=>act('hatch')}>{pending?'Hatching…':'Adopt '+name}</button>}
+     <div className="foot"><button title="Token history" onClick={()=>open('tokens')}>{fmt(pet.used)} used ›</button><button disabled={!!pending||!!teamed} onClick={()=>showBook(true)}>Customize</button><button onClick={()=>act('status')}>↻ Sync</button></div></>:
+     <button className="yellow" disabled={!!pending} onClick={()=>showBook(true)}>Adopt {pet.nickname}</button>}
     </>}
-    {panel==='renew'&&<section><p>Start a new Codex chat with {name}? You’ll keep your pet, budget and past messages. The new chat starts with no previous context.</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>Start new chat</button></section>}
+    {panel==='renew'&&<section><p>Start a new Codex chat with {pet.nickname}? You’ll keep your pet, budget and past messages. The new chat starts with no previous context.</p><button className="yellow" disabled={!!pending} onClick={()=>act('renew')}>Start new chat</button></section>}
     {panel==='bag'&&<section><h3>{fmt(pet.available)} tokens available</h3>
       <p>Strawberry +5k · Rice ball +25k · Bento +50k</p><p>The bowl holds 50k tokens. Feed your pet before chatting if it has less than 16k left. Topping up only adds local tokens. It won’t buy or reset model credits.</p>
       <button disabled={!!pending} className="yellow" onClick={()=>act('grant')}>Add 50,000 tokens</button>
       <button className="link" onClick={()=>open('pet')}>Back to pet card</button></section>}
-    {panel==='friends'&&<section>{data.pets.map(p=><button className="friend" key={p.name} onClick={()=>pick(p.name)}><Art id={p.name}/>{p.name}<small>{p.active?fmt(p.remaining)+' tokens':'Adopt me'}</small></button>)}</section>}
+    {panel==='friends'&&<section>{data.pets.map(p=><button className="friend" key={p.name} onClick={()=>pick(p.name)}><Portrait pet={p}/><span>{p.nickname}<small>{p.agentName}</small></span><small>{p.active?fmt(p.remaining)+' tokens':'Adopt me'}</small></button>)}</section>}
     {panel==='quick'&&<section>{['What are we doing today?','Can you summarize our progress?','What do you need from me next?','Great work! Take a break.'].map(s=><button className="friend" key={s} onClick={()=>{edit({...draft,[name]:s});open('pet')}}>{s}</button>)}</section>}
-    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'Past chat · '}{m.author==='user'?'Ran':name}</strong>{m.body}</p>)}
+    {panel==='history'&&<><section className="log">{pet.messages?.map((m,i)=><p key={i} className={m.author}><strong>{!!m.archived&&'Past chat · '}{m.author==='user'?'Ran':pet.nickname}</strong>{m.body}</p>)}
       {!pet.messages?.length&&'No messages yet'}{pending==='talk'&&<p>{draft[name]}<br/>Waiting for a reply…</p>}{fault&&<p>{fault}</p>}<div ref={bottom}/></section>
       <div className="foot">{pet.active&&<button onClick={()=>open("renew")}>New chat</button>}<button onClick={()=>pet.active?act('status'):open('pet')}>{pet.active?'↻ Sync':'Adopt'}</button></div></>}
    </aside>}
    <button className="corner left toy" onClick={()=>toggle('friends')} title="Treehouse pals" aria-label="Treehouse pals">🐾</button>
    <form className="toy" onSubmit={e=>{e.preventDefault();if(!pet.active||pet.hungry){open('pet');return say(pet.active?'Feed me first, please!':'Adopt a pet first.')}if(draft[name]?.trim()&&!working)act('talk',draft[name])}}>
     <button type="button" className="smile" title="Quick messages" aria-label="Quick messages" onClick={()=>toggle('quick')}>☻</button>
-    <input maxLength={1800} aria-label="Chat" disabled={!!pending||teamed} placeholder={teamed?'The team is working…':working?'Working…':'Chat with '+name+'…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
+    <input maxLength={1800} aria-label="Chat" disabled={!!pending||teamed} placeholder={teamed?'The team is working…':working?'Working…':'Chat with '+pet.nickname+'…'} value={draft[name]||''} onChange={e=>edit({...draft,[name]:e.target.value})}/>
     <button className="send" title="Send to Orca Codex" aria-label="Send to Orca Codex" disabled={!!pending||working||teamed}>➤</button>
    </form>
    <button className="corner right toy" onClick={()=>toggle('bag')} title="My backpack" aria-label="My backpack">🎒</button>

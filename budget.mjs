@@ -69,6 +69,20 @@ export function ledger(db){
     const hunger=Math.round(100*(1-Math.max(0,Math.min(1,remaining/capacity))))
     return {remaining,hunger,used,pending,available:pantry(),hungry:remaining<minimum}
   }
+  // Team turns share the social chat. Separate only by the recorded worktree.
+  function history(pet,home){
+    const rows=stmt(`SELECT b.rowid AS seq,b.food,b.tokens,b.created_at AS time,s.model,
+      CASE WHEN b.kind='feed' THEN 'fed' WHEN s.worktree=? THEN 'social' ELSE 'dev' END AS groupName
+      FROM budget_events b LEFT JOIN sessions s ON b.session_id=s.id
+      WHERE coalesce(b.pet_id,s.pet_id)=? ORDER BY b.rowid DESC`)
+    const totals={fed:0,social:0,dev:0}
+    const events=[]
+    for(const row of rows.iterate(home,pet)){
+      totals[row.groupName]+=row.tokens
+      if(events.length<30)events.push(row)
+    }
+    return {totals,events}
+  }
   function feed(pet,food,key=randomUUID()){
     const n=foods.get(food)
     if(!n) throw Error('Choose berry, onigiri or bento')
@@ -83,7 +97,7 @@ export function ledger(db){
     if(v.pending) throw Error('Usage sync pending. Message not sent.')
     if(v.hungry) throw Error('Feed me first! Message not sent. Minimum budget: '+minimum)
   }
-  return {sync,view,feed,pantry,check,
+  return {sync,view,history,feed,pantry,check,
     grant:(n,key=randomUUID())=>event(key,'grant',null,null,null,n),
     counter:id=>stmt('SELECT total FROM meters WHERE session_id=?').get(id).total,
     pending:(id,before)=>stmt('UPDATE meters SET pending=1 WHERE session_id=? AND total=?').run(id,before)}

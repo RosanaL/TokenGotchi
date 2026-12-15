@@ -1,7 +1,8 @@
+import {assignment} from './profiles.mjs'
 import {workflow,parsePlan,overlap} from './workflow.mjs'
 import {randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
-import {runPet,db,displayText} from './pet.mjs'
+import {runPet,db,displayText,profiles} from './pet.mjs'
 import {ledger} from './budget.mjs'
 import {orca} from './orca.mjs'
 
@@ -12,6 +13,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS team_runs(
   owner INTEGER NOT NULL, request_id TEXT UNIQUE NOT NULL
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_team ON team_runs((1)) WHERE finished IS NULL;
+CREATE TABLE IF NOT EXISTS team_rosters(run_id TEXT PRIMARY KEY REFERENCES runs, roster TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS team_steps(
   run_id TEXT NOT NULL, step TEXT NOT NULL, actor TEXT NOT NULL, title TEXT NOT NULL,
   working_at INTEGER, responded_at INTEGER, usage INTEGER, issue TEXT,
@@ -30,6 +32,7 @@ export function currentTeam(){
     }
   }
   delete run.owner
+  run.roster=JSON.parse(sql('SELECT roster FROM team_rosters WHERE run_id=?').get(run.id)?.roster||'{}')
   run.steps=sql(`SELECT s.step,s.actor,s.title,s.working_at AS working,s.responded_at AS responded,
     s.usage,s.issue,t.state,t.result_summary AS output,t.orca_task_id AS native,
     a.started_at AS started,a.ended_at AS ended
@@ -51,6 +54,7 @@ export function startTeam(goal,key=randomUUID(),adopt=null){
   if(currentTeam()?.finished===null)throw Error('Team already working')
   if(sql('SELECT 1 FROM team_runs WHERE request_id=?').get(key))throw Error('Request already recorded')
   const budget=ledger(db)
+  const roster=profiles.roster()
   const pets={}
   for(const name of names){
     const pet=sql('SELECT s.id,s.pet_id FROM sessions s JOIN pets p ON p.id=s.pet_id WHERE p.name=? COLLATE NOCASE AND s.ended_at IS NULL ORDER BY s.started_at DESC LIMIT 1').get(name)
@@ -65,6 +69,7 @@ export function startTeam(goal,key=randomUUID(),adopt=null){
   try {
     sql('INSERT INTO runs VALUES(?,NULL,?,?,?)').run(id,pets.Mochi.id,goal,Date.now())
     sql("INSERT INTO team_runs VALUES(?,'planning',NULL,NULL,?,?)").run(id,process.pid,key)
+    sql('INSERT INTO team_rosters VALUES(?,?)').run(id,JSON.stringify(roster))
     db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
   const phase=value=>sql('UPDATE team_runs SET phase=? WHERE run_id=?').run(value,id)
@@ -77,13 +82,15 @@ export function startTeam(goal,key=randomUUID(),adopt=null){
     const refs={}
     const step=async (key,who,title,deps,prompt)=>{
       const pet=pets[who]
+      prompt=assignment(roster,who)+prompt
+      if(title.startsWith('Review '))title='Review '+roster[title.slice(7)].nickname
       const attempt=randomUUID()
       sql("INSERT INTO tasks(run_id,id,spec) VALUES(?,?,?)").run(id,key,prompt)
       sql('INSERT INTO team_steps(run_id,step,actor,title) VALUES(?,?,?,?)').run(id,key,who,title)
       for(const dep of deps)sql('INSERT INTO dependencies VALUES(?,?,?)').run(id,key,dep)
       let output
       try{
-        const tid=key==='plan'&&adopt?adopt.taskId:(await call('task-create','--task-title',who+' · '+title,
+        const tid=key==='plan'&&adopt?adopt.taskId:(await call('task-create','--task-title',roster[who].nickname+' · '+title,
           '--spec',prompt,...(deps.length?['--deps',JSON.stringify(deps.map(d=>refs[d]))]:[]))).taskId
         if(!tid)throw Error('Orca did not return a task ID')
         refs[key]=tid

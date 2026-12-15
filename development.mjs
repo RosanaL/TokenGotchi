@@ -1,3 +1,4 @@
+import {assignment} from './profiles.mjs'
 import {validateBrief,checkFiles,verdict} from './review.mjs'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -9,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
 import {orca,createAdapter} from './orca.mjs'
 import {parsePlan} from './workflow.mjs'
-import {db} from './pet.mjs'
+import {db,profiles} from './pet.mjs'
 import {ledger} from './budget.mjs'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
@@ -23,7 +24,7 @@ const branch=n=>'tokengotchi/'+n.toLowerCase()
 const dev=()=>JSON.parse(readFileSync(file))
 export function development(){
  if(!existsSync(file))return null
- const {goal,phase,runId,steps,merge,error,owner,tests}=dev()
+ const {roster,goal,phase,runId,steps,merge,error,owner,tests}=dev()
  const active=!['merged','failed'].includes(phase)
  if(active)try{process.kill(owner,0)}catch(e){
    if(e.code==='ESRCH')return {goal,phase:'interrupted',runId,steps:[],error:'Controller stopped. Check Orca tasks and branches before archiving this run.'}
@@ -33,10 +34,9 @@ export function development(){
  const overlap=workers.length===2&&workers.every(s=>s.observed&&s.ended)
    ?Math.max(0,Math.min(...workers.map(s=>s.ended))-Math.max(...workers.map(s=>s.observed))):0
  const passed=tests?.match(/pass\s+(\d+)/)?.[1]
- return {goal,phase,runId,overlap,passed,active,steps:steps.map(({key,actor,state,branch,commit,started,ended,usage,summary,files})=>
+ return {roster,goal,phase,runId,overlap,passed,active,steps:steps.map(({key,actor,state,branch,commit,started,ended,usage,summary,files})=>
     ({key,actor,state,branch,commit,started,ended,usage,summary,files})),merge,error}
 }
-const model='gpt-6.3-astra'
 const api=createAdapter()
 const native=(cmd,...args)=>orca('orchestration',cmd,...args)
 const budget=ledger(db)
@@ -50,7 +50,8 @@ export function startDevelopment(brief,key=randomUUID()){
  const {goal,Pip,Momo}=brief
  const scope={Pip,Momo}
  const base=head(root)
- const state={base,goal,key,phase:'planning',steps:[],owner:process.pid}
+ const roster=profiles.roster()
+ const state={roster,base,goal,key,phase:'planning',steps:[],owner:process.pid}
  if(existsSync(file)){
    const old=dev()
    if(!['failed','merged'].includes(old.phase))throw Error('Inspect unfinished run first')
@@ -63,7 +64,7 @@ export function startDevelopment(brief,key=randomUUID()){
    clean(dir)
    if(git(dir,'branch','--show-current')!==branch(who))throw Error('Unexpected branch for '+who)
    const p=db.prepare('SELECT id FROM pets WHERE name=?').get(who)
-   if(!p)throw Error('Adopt '+who+' first')
+   if(!p||!roster[who]?.model)throw Error('Adopt '+who+' first')
    budget.check(p.id)
    if(budget.view(p.id).remaining<35000)throw Error('Top up '+who+' to at least 35,000 tokens first.')
    pets[who]=p.id
@@ -88,10 +89,12 @@ export function startDevelopment(brief,key=randomUUID()){
  const call=(verb,...args)=>native(verb,'--run',runId,...args)
  async function turn(key,who,deps,instruction,after){
    const dir=dirs[who]
+   const {nickname,model}=roster[who]
+   instruction=assignment(roster,who)+instruction
    const step={actor:who,key,branch:branch(who),state:'queued'}
    state.steps.push(step);save()
    try{
-    const {taskId}=await call('task-create','--task-title',who+' · '+key,'--spec',instruction,...(deps.length?['--deps',JSON.stringify(deps.map(d=>refs[d]))]:[]))
+    const {taskId}=await call('task-create','--task-title',nickname+' · '+(key.startsWith('Code ')?'Code':key),'--spec',instruction,...(deps.length?['--deps',JSON.stringify(deps.map(d=>refs[d]))]:[]))
     if(!taskId||!(await call('task-list','--ready')).tasks.some(t=>t.id===taskId))throw Error('Orca dependency check failed')
     refs[key]=step.taskId=taskId
     budget.check(pets[who])
@@ -101,7 +104,7 @@ export function startDevelopment(brief,key=randomUUID()){
       db.prepare("INSERT INTO sessions(id,pet_id,orca_session_id,worktree,agent,model,started_at,ended_at) VALUES(?,?,?,?,'codex',?,?,?)")
         .run(id,pets[who],id,dir,model,Date.now(),Date.now())
       budget.sync(id,()=>({thread:null,total:0}))
-      await orca('chat','rename','--session',id,'--name',who+' · Development')
+      await orca('chat','rename','--session',id,'--name',nickname+' · Development')
     }
     const sid=step.session=sessions[who]
     step.started=Date.now();step.state='working';save()

@@ -1,9 +1,10 @@
+import {models} from './models.mjs'
 import {development,startDevelopment} from './development.mjs'
 import {createServer} from 'node:http'
 import {readFileSync, readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
-import {runPet,room} from './pet.mjs'
+import {runPet,room,tokenHistory} from './pet.mjs'
 import {startTeam,currentTeam,prepareTeam} from './team.mjs'
 import {foods} from './budget.mjs'
 
@@ -14,6 +15,7 @@ const js=(await build({entryPoints:['web/app.jsx'],bundle:true,write:false,minif
   define:{'process.env.NODE_ENV':'"production"'}})).outputFiles[0].contents
 const files=new Map([['/','text/html'],['/style.css','text/css'],['/app.js','application/javascript']])
 for(const file of readdirSync('web/art')) if(/^[\w-]+\.png$/.test(file)) files.set('/art/'+file,'image/png')
+for(const file of readdirSync('web/art/pets')) if(/^[\w-]+\.png$/.test(file)) files.set('/art/pets/'+file,'image/png')
 const busy=new Map()
 const lastErrors=new Map()
 const names=['Mochi','Pip','Momo']
@@ -34,6 +36,8 @@ createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':files.get(url)+'; charset=utf-8'})
       return res.end(contents)
     }
+    if(req.method==='GET' && url.startsWith('/api/tokens/') && names.includes(url.slice(12)))return response(res,tokenHistory(url.slice(12)))
+    if(req.method==='GET' && url==='/api/models')return response(res,await models())
     if(req.method==='GET' && url==='/api/room')return response(res,view())
     if(req.method!=='POST'||url!=='/api/action'||req.headers.origin!==origin||
        req.headers['content-type']!=='application/json')return response(res,{},403)
@@ -54,12 +58,15 @@ createServer(async(req,res)=>{
       return response(res,view(),202)
     }
     if(currentTeam()?.finished===null)throw Error('Team run in progress. Please wait.')
-    if(!names.includes(name)||!['talk','hatch','feed','grant','status','renew'].includes(action))throw Error('Invalid action')
+    if(!names.includes(name)||!['talk','hatch','customize','feed','grant','status','renew'].includes(action))throw Error('Invalid action')
     if(busy.has(name))throw Error('Wait for the current action to finish.')
     if(action==='talk' && (typeof value!=='string'||!value.trim()||value.length>1800))throw Error('Enter 1–1,800 characters.')
     if(action==='feed' && !foods.has(value))throw Error('Unknown food')
     if(['grant','feed'].includes(action) && !/^[a-f0-9-]{36}$/.test(key))throw Error('Missing action ID')
-    const params=action==='grant'?['50000',key]:action==='feed'?[name,value,key]:action==='talk'?[name,value.trim()]:[name]
+    const profile=['hatch','customize'].includes(action)
+    if(profile&&(!value||typeof value!=='object'||Array.isArray(value)))throw Error('Complete the pet card first.')
+    if((profile&&busy.size)||[...busy.values()].some(a=>['hatch','customize'].includes(a)))throw Error('Please wait for the current action.')
+    const params=profile?[name,value]:action==='grant'?['50000',key]:action==='feed'?[name,value,key]:action==='talk'?[name,value.trim()]:[name]
     busy.set(name,action)
     lastErrors.delete(name)
     try {
