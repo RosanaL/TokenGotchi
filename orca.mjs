@@ -23,6 +23,7 @@ async function rpc(...args) {
 }
 
 export const desktopWorkspace=process.env.TG_DESKTOP_WORKSPACE
+export const personalData=desktopWorkspace&&process.env.TG_PERSONAL_DATA
 export const canCoordinate=!!(process.env.ORCA_TERMINAL_HANDLE||(desktopWorkspace&&existsSync(binary)))
 let readyUntil=0,starting,handle
 export async function ensureOrca(){
@@ -56,8 +57,18 @@ export async function coordinator(call,workspace){
   if(!id)throw Error('Orca did not return a coordinator. Check the workspace in Orca.')
   return id
 }
+// Register only the empty work folder, never the sibling private data directory.
+export async function registerPersonal(call,folder){
+  const {repos}=await call('repo','list')
+  if(!repos.some(r=>r.path===folder))await call('repo','add','--path',folder,'--kind','folder')
+}
+let registering
 export async function orca(...args){
   await ensureOrca()
+  if(personalData&&((args[0]==='agent'&&args[1]==='launch')||(args[0]==='orchestration'&&args[1]==='run-create'))){
+    registering??=registerPersonal(rpc,desktopWorkspace).finally(()=>{registering=null})
+    await registering
+  }
   if(desktopWorkspace&&args[0]==='orchestration'){
     if(!handle||args[1]==='run-create')handle=await coordinator(rpc,desktopWorkspace)
     args.push('--from',handle)

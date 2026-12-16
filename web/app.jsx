@@ -90,6 +90,11 @@ function runTime(value){
  return isNaN(date)?value:date.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
 }
 function DevBoard({data,act,pending}){
+ if(data.personal)return <section>
+   <h3>Connect a development checkout</h3>
+   <p>Your personal treehouse supports chat and team discussions. Dev needs a TokenGotchi Git checkout and three registered worktrees in Orca.</p>
+   <p>Use View → Choose Development Checkout… in the Mac menu, then quit and reopen the app. Each workspace keeps its own pets.</p>
+ </section>
  const [compose,write]=state(!data.dev)
  const [goal,setGoal]=state('')
  const [paths,setPaths]=state({Pip:'',Momo:''})

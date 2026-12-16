@@ -2,6 +2,8 @@
 
 ## Mac desktop
 
+[Build a DMG or prepare a notarized release](desktop/RELEASE.md). New installs under Applications use a personal treehouse in `~/Library/Application Support/TokenGotchi`. The Data folder holds private local records. The separate Treehouse folder is the workspace for agents. Choosing Codex at adoption or starting a Team run can register this work folder in Orca. Other providers can chat without Orca. Dev requires a development checkout.
+
 Build with Node.js 24 and the macOS developer tools using `npm ci` and `npm run desktop`. Open `dist/TokenGotchi.app` once before moving it. The app remembers the source checkout in its macOS preferences. To point it at a different checkout, quit the app and launch `open /path/to/TokenGotchi.app --args --workspace "$PWD"` from that checkout. No pets, account credentials or stored chats are included in a build. Use **View → Show Workspace in Finder** to see the active workspace.
 
 The app owns the loopback service on port 4317. Stop any earlier browser development server before launch. Closing the window keeps the process alive. Command-Q asks the service to stop and leaves active work running. If a model requires approval, check Orca. You can keep Orca minimized. Desktop builds start it on demand and reuse a dedicated TokenGotchi Coordinator terminal in the selected workspace. The terminal acts as a caller for the Run API. The desktop app sends it no shell commands.

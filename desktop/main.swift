@@ -13,6 +13,12 @@ final class Treehouse: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
     private var quitting = false
     private var failure = "The local service stopped. Reopen TokenGotchi to try again."
     private var workspace: URL!
+    private var personal = false
+    private let files = FileManager.default
+    private var personalRoot: URL {
+        files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TokenGotchi", isDirectory: true)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
@@ -43,30 +49,63 @@ final class Treehouse: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         launch()
     }
 
+    private func isCheckout(_ folder: URL) -> Bool {
+        ["schema.sql", "pet.mjs", "web/app.jsx"].allSatisfy {
+            files.fileExists(atPath: folder.appendingPathComponent($0).path)
+        }
+    }
+
     private func chooseFolder() -> URL? {
         let defaults = UserDefaults.standard
         let args = CommandLine.arguments
+        let source = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
         var path = defaults.string(forKey: "treehouseFolder")
         if let i = args.firstIndex(of: "--workspace"), i+1 < args.count { path = args[i+1] }
-        let source = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        func valid(_ folder: URL) -> Bool {
-            ["schema.sql", "pet.mjs", "web/app.jsx"].allSatisfy {
-                FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
+        if path == nil && source.appendingPathComponent("dist").standardizedFileURL.path == Bundle.main.bundleURL.deletingLastPathComponent().path && isCheckout(source) {
+            path = source.path
+        }
+        if let path = path, !path.isEmpty {
+            let folder = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+            if isCheckout(folder) {
+                defaults.set(folder.path, forKey: "treehouseFolder")
+                return folder
             }
+            let alert = NSAlert()
+            alert.messageText = "Your previous workspace is unavailable"
+            alert.informativeText = "Your existing pets stay in the original folder. Use View to select it again."
+            alert.addButton(withTitle: "Open Personal Treehouse")
+            alert.addButton(withTitle: "Quit")
+            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         }
-        var folder = path.map { URL(fileURLWithPath: $0) } ?? source
-        while !valid(folder) {
-            let picker = NSOpenPanel()
-            picker.canChooseDirectories = true
-            picker.canChooseFiles = false
-            picker.message = "Select the TokenGotchi source folder containing pet.mjs and schema.sql. Your pet data lives in that folder."
-            guard picker.runModal() == .OK, let choice = picker.url else { return nil }
-            folder = choice
+        do {
+            let folder = personalRoot.appendingPathComponent("Treehouse", isDirectory: true)
+            try files.createDirectory(at: folder, withIntermediateDirectories: true,
+                                      attributes: [.posixPermissions: 0o700])
+            personal = true
+            defaults.set("", forKey: "treehouseFolder")
+            return folder.resolvingSymlinksInPath()
+        } catch {
+            show("Could not create the personal treehouse. " + error.localizedDescription)
+            return nil
         }
-        folder = folder.resolvingSymlinksInPath()
-        defaults.set(folder.path, forKey: "treehouseFolder")
-        return folder
     }
+
+    private func useNextLaunch(_ path: String) {
+        UserDefaults.standard.set(path, forKey: "treehouseFolder")
+        show("Quit and reopen TokenGotchi to switch workspaces. Each workspace keeps separate pets, budgets and chats.")
+    }
+
+    @objc private func chooseCheckout() {
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = false
+        picker.message = "Choose a TokenGotchi checkout with pet.mjs and schema.sql."
+        guard picker.runModal() == .OK, let folder = picker.url else { return }
+        guard isCheckout(folder) else { show("Choose a TokenGotchi source checkout."); return }
+        useNextLaunch(folder.resolvingSymlinksInPath().path)
+    }
+
+    @objc private func choosePersonal() { useNextLaunch("") }
 
     private func buildMenu() {
         let bar = NSMenu()
@@ -89,6 +128,8 @@ final class Treehouse: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         let view = menu("View")
         view.addItem(withTitle: "Reload Treehouse", action: #selector(reload), keyEquivalent: "r").target = self
         view.addItem(withTitle: "Show Workspace in Finder", action: #selector(reveal), keyEquivalent: "").target = self
+        view.addItem(withTitle: "Choose Development Checkout…", action: #selector(chooseCheckout), keyEquivalent: "").target = self
+        view.addItem(withTitle: "Use Personal Treehouse", action: #selector(choosePersonal), keyEquivalent: "").target = self
         view.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         view.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = bar
@@ -115,6 +156,8 @@ final class Treehouse: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         }
         env["PATH"] = node.deletingLastPathComponent().path + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:" + NSHomeDirectory() + "/.local/bin"
         env["TG_DESKTOP_WORKSPACE"] = workspace.path
+        env.removeValue(forKey: "TG_PERSONAL_DATA")
+        if personal { env["TG_PERSONAL_DATA"] = personalRoot.appendingPathComponent("Data").path }
         server.environment = env
         server.standardInput = requests
         server.standardOutput = replies

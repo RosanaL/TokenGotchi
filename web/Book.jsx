@@ -33,7 +33,7 @@ export function Book({pet,pets,close,act,pending}){
    return ()=>book.close()
  },[])
  function populate(models){
-   if(!Array.isArray(models)||!models.length)throw Error(models.error||'No models found. Check the provider and retry.')
+   if(!Array.isArray(models)||!models.length)throw Error(models.error||(agent==='codex'?'Install Orca and sign in, or switch companies.':'No models found. Check the provider and retry.'))
    setList(models)
    const original=agent===pet.agent&&pet.model
    change({model:original||(models.find(m=>m.preferred)||models[0]).id})

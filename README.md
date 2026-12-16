@@ -28,7 +28,11 @@ Pick a pet and choose **Adopt** or **Customize**. Combine three shapes with five
 
 ## Open the treehouse
 
-**Already have a local Mac build?** Double-click **TokenGotchi.app**. If asked, select your TokenGotchi checkout containing `pet.mjs`. The app remembers it. Closing the window keeps the service running. Press **⌘Q** to quit when your team is idle.
+**Installing from a DMG** · On an Apple silicon Mac running macOS 13.5 or later, drag TokenGotchi into Applications, eject the disk and open the installed app. Your personal treehouse starts with three empty slots. No source checkout or separate Node installation is needed for personal mode.
+
+The current DMG is a local testing preview. It has no Developer ID signature or Apple notarization. A notarized public build is pending. [Packaging and release instructions](desktop/RELEASE.md)
+
+**Already using TokenGotchi?** Your existing checkout stays selected. To change workspaces, use **View → Choose Development Checkout…** or **Use Personal Treehouse** and relaunch. Each workspace keeps its own pets. Closing the window keeps the service running. Press **⌘Q** to quit when your team is idle.
 
 **Building from source?** Use macOS with Node.js 24, npm and Xcode Command Line Tools. From the checkout, run these commands once.
 
@@ -38,13 +42,13 @@ npm run desktop
 open dist/TokenGotchi.app
 ```
 
-The local build bundles Node.js and the game assets. You can move the app into Applications after the first launch. Keep the checkout for your workspace and local data. Rebuild after changing source files. The app is signed locally for development. No notarized download is provided.
+The local build bundles Node.js and the game assets. You can move the app into Applications after the first launch. Keep the checkout if it contains your pets or development environment. Rebuild after changing source files. The app is signed locally for development. No notarized download is provided.
 
 ### Connect a model
 
 | Company | Setup |
 | --- | --- |
-| OpenAI | Install [Orca](https://github.com/stablyai/orca) in Applications, add this checkout and sign in to Codex. Choose a model from Orca’s catalog. |
+| OpenAI | Install [Orca](https://github.com/stablyai/orca) in Applications, sign in to Codex and register your checkout if using development mode. Personal mode registers its own work folder when needed. Choose a model from Orca’s catalog. |
 | Anthropic | Sign in to [Claude Code](https://code.claude.com/docs/en/overview). Choose Sonnet, Opus or Haiku. |
 | Google | Choose Google in the pet book. Connect a [Gemini API key](https://aistudio.google.com/apikey) to load available models. Keys entered here stay in memory until the service stops. |
 
@@ -58,14 +62,14 @@ Use one provider or mix several. Claude and Gemini can chat independently. **Cod
 
 > Design a first-day tutorial for a new pet owner. Have one teammate outline the steps and the other look for confusing moments. Agree on a three-step version.
 
-**Try Dev.** Set up the [three worktrees](GUIDE.md#development-worktrees) first. Give each worker distinct paths, such as `web/style.css` and `web/app.jsx`. The captain reviews both commits. Approval triggers a local merge on `tokengotchi/mochi` and a test run. Check the result before integrating it into your branch. Nothing is pushed automatically.
+**Try Dev.** Choose a development checkout in the View menu. Set up the [three worktrees](GUIDE.md#development-worktrees) first. Give each worker distinct paths, such as `web/style.css` and `web/app.jsx`. The captain reviews both commits. Approval triggers a local merge on `tokengotchi/mochi` and a test run. Check the result before integrating it into your branch. Nothing is pushed automatically.
 
 > [!IMPORTANT]
 > Feeding sets a local spending threshold. A turn can run past it. Food never buys credits or changes provider limits. Providers may charge for work. Team shares goals and replies across the selected providers. Dev can send source files and diffs, run tools and execute tests. Use a trusted checkout and review the recipients first.
 
 ## Under the hood
 
-The Mac window uses Swift, AppKit and WebKit. React 19 handles the controls and Phaser 3 renders the room in Canvas 2D. A Node.js service listens on `127.0.0.1:4317` and stores plaintext chats and budgets in the workspace’s ignored `.tokengotchi/` folder. Keep it private.
+The Mac window uses Swift, AppKit and WebKit. React 19 handles the controls and Phaser 3 renders the room in Canvas 2D. A Node.js service listens on `127.0.0.1:4317` and stores plaintext chats and budgets in `~/Library/Application Support/TokenGotchi/Data/` for personal mode or the ignored `.tokengotchi/` folder in a development checkout. Keep these folders private.
 
 For browser development, quit the desktop app and run `npm start` in an Orca terminal. Open [the local treehouse](http://127.0.0.1:4317/). Run `npm test` for offline tests.
 

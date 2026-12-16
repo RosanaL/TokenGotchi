@@ -63,3 +63,18 @@ test('desktop coordinator refuses to guess a caller after an unconfirmed create'
   const {coordinator}=await import('./orca.mjs')
   await assert.rejects(coordinator(async()=>({terminals:[]}),'/example'),/coordinator/)
 })
+
+test('personal mode registers one work folder without exposing the data directory',async()=>{
+  const {registerPersonal}=await import('./orca.mjs')
+  const path='/example/Treehouse'
+  const repos=[]
+  const calls=[]
+  const rpc=async(...args)=>{
+    if(args[1]==='list')return {repos}
+    calls.push(args)
+    repos.push({path:args[3]})
+  }
+  await registerPersonal(rpc,path)
+  await registerPersonal(rpc,path)
+  assert.deepEqual(calls,[['repo','add','--path',path,'--kind','folder']])
+})

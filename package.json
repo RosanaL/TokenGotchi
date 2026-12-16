@@ -1,5 +1,5 @@
 {
- "name":"tokengotchi","version":"0.4.0","private":true,"type":"module",
- "scripts":{"desktop":"node desktop/build.mjs","start":"node server.mjs","test":"node --test"},
+ "name":"tokengotchi","version":"0.5.0","private":true,"type":"module",
+ "scripts":{"dmg":"node desktop/package.mjs","release:mac":"node desktop/package.mjs --release","desktop":"node desktop/build.mjs","start":"node server.mjs","test":"node --test"},
  "dependencies":{"react":"19.2.7","react-dom":"19.2.7","phaser":"3.90.0","esbuild":"0.25.12"}
 }

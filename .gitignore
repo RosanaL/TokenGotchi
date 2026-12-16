@@ -6,3 +6,9 @@ dist/
 .env
 .env.*
 *.sqlite*
+.dmg/
+*.dmg
+*.dmg.sha256
+*.p12
+*.p8
+*.mobileprovision

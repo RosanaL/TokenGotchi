@@ -8,7 +8,7 @@ import {createServer} from 'node:http'
 import {readFileSync, readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
-import {desktopWorkspace,canCoordinate,ensureOrca} from './orca.mjs'
+import {desktopWorkspace,canCoordinate,ensureOrca,personalData} from './orca.mjs'
 import {runPet,room,tokenHistory} from './pet.mjs'
 import {startTeam,currentTeam,prepareTeam} from './team.mjs'
 import {foods} from './budget.mjs'
@@ -19,6 +19,7 @@ delete process.env.GOOGLE_API_KEY
 const assets=fileURLToPath(new URL('.',import.meta.url))
 process.chdir(desktopWorkspace||assets)
 delete process.env.TG_DESKTOP_WORKSPACE
+delete process.env.TG_PERSONAL_DATA
 const host='127.0.0.1:4317'
 const origin='http://'+host
 const js=desktopWorkspace?readFileSync(join(assets,'web/app.js')):(await (await import('esbuild')).build({entryPoints:['web/app.jsx'],bundle:true,write:false,minify:true,
@@ -29,7 +30,7 @@ for(const file of readdirSync(join(assets,'web/art/pets'))) if(/^[\w-]+\.png$/.t
 const busy=new Map()
 const lastErrors=new Map()
 const names=['Mochi','Pip','Momo']
-const view=()=>({dev:development(),team:currentTeam(),desktop:!!desktopWorkspace,orchestrator:canCoordinate,pets:room(names),busy:Object.fromEntries(busy),errors:Object.fromEntries(lastErrors),foods:Object.fromEntries(foods)})
+const view=()=>({personal:!!personalData,dev:personalData?null:development(),team:currentTeam(),desktop:!!desktopWorkspace,orchestrator:canCoordinate,pets:room(names),busy:Object.fromEntries(busy),errors:Object.fromEntries(lastErrors),foods:Object.fromEntries(foods)})
 const response=(res,data,status=200)=>{
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
   res.end(JSON.stringify(data))
@@ -56,7 +57,8 @@ const server=createServer(async(req,res)=>{
     req.setEncoding('utf8')
     for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Message too long')}
     const {action,name,value,key,route}=JSON.parse(raw)
-    if(development()?.active)throw Error('Development in progress. Check Dev for updates.')
+    if(action==='develop'&&personalData)throw Error('Choose a development checkout in View and reopen the app first.')
+    if(!personalData&&development()?.active)throw Error('Development in progress. Check Dev for updates.')
     if(['talk','team','develop'].includes(action)&&route!==routeKey(room(names)))throw Error('Team changed. Refresh before sending.')
     if(action==='connectGoogle'){
       if(busy.size||currentTeam()?.finished===null)throw Error('Wait for current actions to finish.')
@@ -114,7 +116,7 @@ server.listen(4317,'127.0.0.1',()=>{
   console.log(desktopWorkspace?'TG_READY':'TokenGotchi · '+origin)
   if(!desktopWorkspace)return
   const stop=()=>{
-    if(busy.size||currentTeam()?.finished===null||development()?.active){
+    if(busy.size||currentTeam()?.finished===null||(!personalData&&development()?.active)){
       console.log('TG_BUSY')
       return false
     }

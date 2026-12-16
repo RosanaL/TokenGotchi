@@ -9,11 +9,11 @@ import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {router} from './router.mjs'
-import {orca,desktopWorkspace} from './orca.mjs'
+import {orca,desktopWorkspace,personalData} from './orca.mjs'
 
 const dir=desktopWorkspace||fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,'')
 
-const root=join(dir,'.tokengotchi')
+const root=personalData||join(dir,'.tokengotchi')
 const translations=(()=>{try{return JSON.parse(readFileSync(join(root,'english.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return {}}})()
 export function displayText(value){
   return value && translations[createHash('sha256').update(value).digest('hex')] || value
